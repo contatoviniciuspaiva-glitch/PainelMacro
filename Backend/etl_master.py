@@ -1,0 +1,493 @@
+import os
+import time
+import pandas as pd
+import numpy as np
+import psycopg2
+from bcb import sgs
+from dotenv import load_dotenv
+from datetime import datetime, timedelta
+
+# Carrega variáveis de ambiente
+load_dotenv()
+
+# =============================================================================
+# 1. CONSTANTES E CÓDIGOS
+# =============================================================================
+
+# --- ATIVIDADE ECONÔMICA (MENSAL) ---
+CODIGOS_ATIVIDADE = [
+    23982, # Volume de Serviços
+    21637, # Volume de Serviços Nominal
+    28503, # Produção Industrial
+    28473, # Vendas no Varejo
+    28485, # Comércio Ampliado
+    24364, # IBC-Br com Ajuste
+    24363, # IBC-Br sem Ajuste
+    4393,  # Confiança Consumidor
+    4394,  # Condições Atuais
+    4395   # Expectativas Futuras
+]
+
+# --- PIB (TRIMESTRAL) ---
+CODIGOS_PIB = [
+    22108, # PIB Valor Adicionado
+    22109, # PIB Preços Mercado
+    22110, # Consumo Famílias
+    22111, # Gastos Governo
+    22113, # FBCF
+    22114, # Exportações
+    22115, # Importações
+    22105, # Agro
+    22106, # Indústria
+    22107, # Serviços
+]
+
+# --- INFLAÇÃO ---
+CODIGOS_INFLACAO_COMPLETA = [433, 7478, 10843, 10844, 189, 4467, 43399]
+CODIGOS_NUCLEOS_BRUTOS = [4466, 11427, 16122, 27839, 28750]
+CODIGOS_GRUPOS_IPCA = [1635, 1636, 1637, 1638, 1639, 1640, 1641, 1642, 1643]
+CODIGO_DIFUSAO = 21379
+CODIGO_META = 13521
+CODIGO_ICBR = 27574
+
+# --- MERCADO DE TRABALHO ---
+CODIGO_DESEMPREGO = 24369
+CODIGO_OCUPADOS = 24379
+CODIGO_CAGED = 28763
+CODIGOS_RENDA = [24382, 24385]
+
+# --- POLÍTICA FISCAL ---
+CODIGO_DIVIDA_BRUTA_BRL = 13761
+CODIGOS_DIVIDA_PIB = [13762, 4513]
+CODIGO_RES_PRIMARIO_BRL = 4144
+CODIGO_RES_PRIMARIO_PIB = 5793
+
+# --- AGREGADOS MONETÁRIOS ---
+CODIGOS_AGREGADOS = [1788, 27791, 27810] # Base, M1, M2
+CODIGO_SELIC_ANUALIZADA = 4189
+
+# --- SETOR EXTERNO ---
+CODIGOS_EXTERNO_ORIGINAL = [22708, 22709, 22720, 22721]
+CODIGOS_EXTERNO_SOMA12M = [22701, 22800, 22838, 22863, 22865, 22885, 22886, 22887]
+CODIGOS_EXTERNO_YOY12M = [22707, 22719]
+CODIGOS_EXTERNO_RATIO = [23079, 23080]
+CODIGO_RESERVAS = 3546
+CODIGO_TC_IDP_SINTETICO = 99003
+CODIGO_DIFERENCIAL_FGV = 43999  # Novo Código Sintético
+
+
+# =============================================================================
+# 2. CALCULADORA UNIVERSAL
+# =============================================================================
+
+def calcular_metricas_corretas(df_input, series_code, tipo_dado):
+    """
+    AUDITORIA MATEMÁTICA: Aplica a fórmula exata dependendo do tópico.
+    """
+    df = df_input.copy().sort_values('date')
+    df['value'] = pd.to_numeric(df['value'], errors='coerce')
+    
+    if len(df) < 4: return df
+
+    # -------------------------------------------------------------------------
+    # A. PIB E ATIVIDADE (Números Índice / Series Reais)
+    # -------------------------------------------------------------------------
+    if (series_code in CODIGOS_PIB) or (series_code in CODIGOS_ATIVIDADE) or (series_code == CODIGO_DIFERENCIAL_FGV):
+        media_dias = df['date'].diff().dt.days.mean()
+        janela_yoy = 12 
+        if media_dias > 80: 
+            janela_yoy = 4
+
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(janela_yoy) * 100
+        
+        if series_code != CODIGO_DIFERENCIAL_FGV:
+             soma = df['value'].rolling(janela_yoy).sum()
+             df['acum_12m'] = soma.pct_change(janela_yoy) * 100
+        else:
+             df['acum_12m'] = df['value'].rolling(12).mean()
+
+    # -------------------------------------------------------------------------
+    # B. INFLAÇÃO
+    # -------------------------------------------------------------------------
+    elif series_code in CODIGOS_INFLACAO_COMPLETA:
+        df['mom'] = df['value']
+        df['fator'] = (df['value'] / 100) + 1
+        
+        df['acum_12m'] = (df['fator'].rolling(12).apply(np.prod, raw=True) - 1) * 100
+        df['yoy'] = df['acum_12m']
+        
+        df['acum_3m'] = (df['fator'].rolling(3).apply(np.prod, raw=True) - 1) * 100
+        df['saar_3m'] = (np.power(1 + (df['acum_3m']/100), 4) - 1) * 100
+        
+        df['acum_6m'] = (df['fator'].rolling(6).apply(np.prod, raw=True) - 1) * 100
+        df.drop(columns=['fator'], inplace=True)
+
+    elif series_code == CODIGO_DIFUSAO:
+        df['mom'] = df['value']
+        df['acum_12m'] = df['value'].rolling(12).mean()
+        df['gap_hist'] = df['value'].expanding().mean()
+        df['yoy'] = None
+
+    elif series_code == CODIGO_ICBR:
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None
+
+    elif series_code == CODIGO_META:
+        df['mom'] = df['value']; df['yoy'] = None
+
+    elif series_code in CODIGOS_GRUPOS_IPCA or series_code in CODIGOS_NUCLEOS_BRUTOS:
+        df['mom'] = df['value']; df['yoy'] = None; df['acum_12m'] = None
+
+    # -------------------------------------------------------------------------
+    # C. MERCADO DE TRABALHO
+    # -------------------------------------------------------------------------
+    elif series_code == CODIGO_DESEMPREGO:
+        df['mom'] = df['value'].pct_change(1)
+        df['yoy'] = df['value'].pct_change(12)
+        df['acum_12m'] = df['value'].rolling(12).mean()
+
+    elif series_code == CODIGO_OCUPADOS:
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    elif series_code == CODIGO_CAGED:
+        df['mom'] = df['value'].diff(1) / 1000
+        df['acum_3m'] = df['value'].rolling(3).mean()
+        df['yoy'] = df['value'].pct_change(12)
+        df['acum_12m'] = None
+
+    elif series_code in CODIGOS_RENDA:
+        df['mom'] = df['value'].pct_change(1)
+        df['yoy'] = df['value'].pct_change(12)
+        df['acum_12m'] = None
+
+    # -------------------------------------------------------------------------
+    # D. POLÍTICA FISCAL
+    # -------------------------------------------------------------------------
+    elif series_code == CODIGO_DIVIDA_BRUTA_BRL:
+        df['mom'] = df['value'].pct_change(1)
+        df['yoy'] = df['value'].pct_change(12)
+        df['acum_12m'] = None
+
+    elif series_code in CODIGOS_DIVIDA_PIB:
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    elif series_code == CODIGO_RES_PRIMARIO_BRL:
+        df['mom'] = None; df['yoy'] = None
+        df['acum_12m'] = df['value'].rolling(12).sum()
+
+    elif series_code == CODIGO_RES_PRIMARIO_PIB:
+        df['value'] = df['value'] * -1
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    # -------------------------------------------------------------------------
+    # E. AGREGADOS MONETÁRIOS
+    # -------------------------------------------------------------------------
+    elif series_code in CODIGOS_AGREGADOS:
+        df['mom'] = df['value'].pct_change(1)
+        df['yoy'] = df['value'].pct_change(12)
+        df['acum_12m'] = None
+
+    elif series_code == CODIGO_SELIC_ANUALIZADA:
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    # -------------------------------------------------------------------------
+    # F. SETOR EXTERNO
+    # -------------------------------------------------------------------------
+    elif series_code in CODIGOS_EXTERNO_ORIGINAL:
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    elif series_code in CODIGOS_EXTERNO_SOMA12M:
+        df['mom'] = None; df['yoy'] = None
+        df['acum_12m'] = df['value'].rolling(12).sum()
+
+    elif series_code in CODIGOS_EXTERNO_YOY12M:
+        df['acum_12m'] = df['value'].rolling(12).sum()
+        df['mom'] = None
+        df['yoy'] = df['acum_12m'].pct_change(12)
+
+    elif series_code in CODIGOS_EXTERNO_RATIO:
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    elif series_code == CODIGO_RESERVAS:
+        df['mom'] = df['value'].pct_change(1)
+        df['gap_hist'] = df['value'].diff(1)
+        df['yoy'] = None; df['acum_12m'] = None
+
+    else:
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None
+            
+    return df
+
+
+# =============================================================================
+# 3. FUNÇÕES AUXILIARES (PÓS-PROCESSAMENTO)
+# =============================================================================
+
+def calcular_limites_meta(df_meta_centro):
+    """
+    RECEBE A META (13521) E GERA TETO E PISO HISTÓRICOS.
+    Usa códigos virtuais 93xxx para não conflitar com o IPCA 12m.
+    """
+    df = df_meta_centro.copy()
+    
+    # Garante que é data
+    if not pd.api.types.is_datetime64_any_dtype(df['date']):
+        df['date'] = pd.to_datetime(df['date'])
+
+    # Cria coluna de tolerância padrão (1.5%)
+    df['tolerancia'] = 1.5 
+    
+    # Ajuste Histórico (Regras antigas do CMN)
+    # 2006 a 2016 = 2.0%
+    mask_2006_2016 = (df['date'].dt.year >= 2006) & (df['date'].dt.year <= 2016)
+    df.loc[mask_2006_2016, 'tolerancia'] = 2.0
+    
+    # 2003 a 2005 = 2.5%
+    mask_2003_2005 = (df['date'].dt.year >= 2003) & (df['date'].dt.year <= 2005)
+    df.loc[mask_2003_2005, 'tolerancia'] = 2.5
+
+    # Gera os DataFrames de Teto e Piso
+    df_teto = df.copy()
+    df_teto['value'] = df['value'] + df['tolerancia']
+    df_teto['series_code'] = 93522 # <--- CÓDIGO NOVO (TETO)
+
+    df_piso = df.copy()
+    df_piso['value'] = df['value'] - df['tolerancia']
+    df_piso['series_code'] = 93523 # <--- CÓDIGO NOVO (PISO)
+
+    return df_teto[['date', 'value', 'series_code']], df_piso[['date', 'value', 'series_code']]
+
+
+def processar_nucleo_composto(conn):
+    print("⚗️ Calculando Média dos Núcleos (43399)...")
+    try:
+        codigos_str = ','.join(map(str, CODIGOS_NUCLEOS_BRUTOS))
+        query = f"SELECT date, value FROM economic_data WHERE series_code IN ({codigos_str})"
+        df = pd.read_sql(query, conn)
+        if df.empty: return
+
+        df_media = df.groupby('date')['value'].mean().reset_index()
+        df_calc = calcular_metricas_corretas(df_media, 43399, 'percent')
+        
+        df_calc = df_calc.replace({np.nan: None}).where(pd.notnull(df_calc), None)
+        cur = conn.cursor()
+        
+        for _, row in df_calc.iterrows():
+            q = """
+                INSERT INTO economic_data 
+                (date, series_code, value, mom, yoy, acum_12m, acum_3m, acum_6m, saar_3m)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (series_code, date) DO UPDATE SET
+                value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy,
+                acum_12m=EXCLUDED.acum_12m, acum_3m=EXCLUDED.acum_3m,
+                acum_6m=EXCLUDED.acum_6m, saar_3m=EXCLUDED.saar_3m;
+            """
+            cur.execute(q, (
+                row['date'], 43399, row['value'], row['mom'], row['yoy'], 
+                row['acum_12m'], row.get('acum_3m'), row.get('acum_6m'), row.get('saar_3m')
+            ))
+        conn.commit()
+        print("   ✅ Média dos Núcleos salva.")
+    except Exception as e:
+        print(f"   ❌ Erro Núcleos: {e}")
+
+def processar_externo_composto(conn):
+    print("🌍 Calculando TC + IDP (99003)...")
+    try:
+        query = """
+            SELECT date, series_code, acum_12m FROM economic_data 
+            WHERE series_code IN (22701, 22885) AND acum_12m IS NOT NULL
+        """
+        df = pd.read_sql(query, conn)
+        if df.empty: return
+
+        df_pivot = df.pivot(index='date', columns='series_code', values='acum_12m')
+        if 22701 in df_pivot.columns and 22885 in df_pivot.columns:
+            df_pivot['value'] = df_pivot[22701] + df_pivot[22885]
+            df_final = df_pivot[['value']].reset_index()
+            
+            cur = conn.cursor()
+            for _, row in df_final.iterrows():
+                q = """
+                    INSERT INTO economic_data (date, series_code, value, acum_12m)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (series_code, date) DO UPDATE SET
+                    value = EXCLUDED.value, acum_12m = EXCLUDED.value;
+                """
+                cur.execute(q, (row['date'], CODIGO_TC_IDP_SINTETICO, row['value'], row['value']))
+            conn.commit()
+            print("   ✅ TC + IDP salvo.")
+    except Exception as e:
+        print(f"   ❌ Erro TC+IDP: {e}")
+
+def processar_diferencial_fgv(conn):
+    print("🔮 Calculando Diferencial de Expectativas (43999)...")
+    try:
+        query = """
+            SELECT date, series_code, value 
+            FROM economic_data 
+            WHERE series_code IN (4394, 4395)
+        """
+        df = pd.read_sql(query, conn)
+        
+        if df.empty: return
+
+        df_pivot = df.pivot(index='date', columns='series_code', values='value')
+        
+        if 4394 in df_pivot.columns and 4395 in df_pivot.columns:
+            df_pivot['value'] = df_pivot[4395] - df_pivot[4394]
+            
+            df_final = df_pivot[['value']].reset_index()
+            
+            df_calc = calcular_metricas_corretas(df_final, CODIGO_DIFERENCIAL_FGV, 'number')
+            df_calc = df_calc.replace({np.nan: None}).where(pd.notnull(df_calc), None)
+
+            cur = conn.cursor()
+            for _, row in df_calc.iterrows():
+                q = """
+                    INSERT INTO economic_data 
+                    (date, series_code, value, mom, yoy, acum_12m)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (series_code, date) DO UPDATE SET
+                    value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy, acum_12m=EXCLUDED.acum_12m;
+                """
+                cur.execute(q, (
+                    row['date'], CODIGO_DIFERENCIAL_FGV, row['value'], 
+                    row['mom'], row['yoy'], row['acum_12m']
+                ))
+            
+            conn.commit()
+            print("   ✅ Diferencial FGV calculado.")
+        else:
+            print("   ⚠️ Faltam dados da FGV (4394 ou 4395).")
+
+    except Exception as e:
+        print(f"   ❌ Erro Diferencial FGV: {e}")
+
+
+# =============================================================================
+# 4. EXECUÇÃO PRINCIPAL
+# =============================================================================
+
+def run_etl():
+    print("🚀 [1] Iniciando ETL Master (Completo)...")
+    conn = None
+    try:
+        conn = psycopg2.connect(os.getenv("SUPABASE_DB_URL"))
+        cur = conn.cursor()
+        
+        cur.execute("SELECT series_code, display_name, format_type FROM series_metadata WHERE active = true")
+        rows = cur.fetchall()
+        print(f"🔎 [2] Lista de tarefas: {len(rows)} indicadores.")
+
+        # Datas de corte
+        data_curta = (datetime.now() - timedelta(days=365*10)).strftime('%Y-%m-%d')
+        data_longa = '1995-01-01'
+
+        for i, row in enumerate(rows):
+            codigo, nome, tipo = row
+            
+            # Pula os calculados (Sintéticos)
+            if codigo in [43399, CODIGO_TC_IDP_SINTETICO, CODIGO_DIFERENCIAL_FGV, 93522, 93523]: continue 
+
+            print(f"🔄 [{i+1}/{len(rows)}] {nome} ({codigo})...")
+
+            try:
+                # --- DOWNLOAD ---
+                df = None
+                
+                # Tratamento Meta de Inflação (Anual -> Mensal)
+                if codigo == CODIGO_META:
+                    df = sgs.get([codigo], start='2000-01-01')
+                    if not df.empty:
+                        df = df.resample('MS').ffill()
+                
+                # Tratamento Padrão com Fallback (10 anos)
+                else:
+                    try:
+                        df = sgs.get([codigo], start=data_longa)
+                    except:
+                        # Se der erro de limite, tenta curto
+                        df = sgs.get([codigo], start=data_curta)
+
+                if df is None or df.empty:
+                    print(f"   ⚠️ Sem dados.")
+                    continue
+
+                # --- PROCESSAMENTO ---
+                df = df.reset_index()
+                df.columns = ['date', 'value']
+                
+                # Chama a Calculadora Universal
+                df_calc = calcular_metricas_corretas(df, codigo, tipo)
+                
+                # Limpeza
+                df_calc = df_calc.replace([np.inf, -np.inf], np.nan)
+                df_calc = df_calc.where(pd.notnull(df_calc), None)
+
+                # --- INSERT ROBUSTO (DADOS ORIGINAIS) ---
+                cols_possiveis = ['mom', 'yoy', 'acum_12m', 'acum_3m', 'acum_6m', 'saar_3m', 'gap_hist']
+                
+                for _, dados in df_calc.iterrows():
+                    vals = [dados['date'], codigo, dados['value']]
+                    extras = [dados.get(c) for c in cols_possiveis]
+                    
+                    query = """
+                        INSERT INTO economic_data 
+                        (date, series_code, value, mom, yoy, acum_12m, acum_3m, acum_6m, saar_3m, gap_hist)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (series_code, date) DO UPDATE SET 
+                        value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy, 
+                        acum_12m=EXCLUDED.acum_12m, acum_3m=EXCLUDED.acum_3m, 
+                        acum_6m=EXCLUDED.acum_6m, saar_3m=EXCLUDED.saar_3m, gap_hist=EXCLUDED.gap_hist;
+                    """
+                    cur.execute(query, vals + extras)
+                
+                conn.commit()
+
+                # ---------------------------------------------------------------------
+                # --- NOVIDADE: CÁLCULO E INSERT DO TETO E PISO DA META (13521) ---
+                # ---------------------------------------------------------------------
+                if codigo == CODIGO_META:
+                    print("   📐 Calculando Teto e Piso da Meta...")
+                    df_teto, df_piso = calcular_limites_meta(df)
+                    
+                    # Salva Teto e Piso
+                    for df_limite in [df_teto, df_piso]:
+                        df_limite = df_limite.where(pd.notnull(df_limite), None)
+                        
+                        for _, row_lim in df_limite.iterrows():
+                             # Insert Simples (Limites são apenas valores)
+                             q_lim = """
+                                INSERT INTO economic_data (date, series_code, value)
+                                VALUES (%s, %s, %s)
+                                ON CONFLICT (series_code, date) DO UPDATE SET value=EXCLUDED.value;
+                             """
+                             cur.execute(q_lim, (row_lim['date'], row_lim['series_code'], row_lim['value']))
+                    conn.commit()
+                    print("   ✅ Teto e Piso salvos.")
+                # ---------------------------------------------------------------------
+
+                time.sleep(0.1) # Respeita a API do BC
+
+            except Exception as e:
+                conn.rollback()
+                print(f"   ❌ Erro em {nome}: {e}")
+
+        # --- CÁLCULOS PÓS-LOOP (INDICADORES SINTÉTICOS) ---
+        processar_nucleo_composto(conn)
+        processar_externo_composto(conn)
+        processar_diferencial_fgv(conn)
+
+    except Exception as e_crit:
+        print(f"❌ Falha Geral: {e_crit}")
+    finally:
+        if conn: conn.close()
+        print("🏁 Fim.")
+
+if __name__ == "__main__":
+    run_etl()

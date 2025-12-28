@@ -1,0 +1,137 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PainelInvest PRO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+            },
+            colors: {
+              'tv-bg': '#131722',
+              'tv-panel': '#1E222D',
+              'tv-border': '#2A2E39',
+              'tv-text': '#D1D4DC',
+              'tv-muted': '#787B86',
+              'tv-accent': '#2962FF',
+            }
+          },
+        },
+      }
+    </script>
+    <style>
+      /* Custom scrollbar for 'Terminal Dark' feel */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+        background: #131722; 
+      }
+      ::-webkit-scrollbar-track {
+        background: #131722; 
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #2A2E39; 
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #404655; 
+      }
+
+      body {
+        background-color: #09090b;
+        color: #e4e4e7;
+        font-family: 'Inter', sans-serif;
+        overflow-y: auto; 
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: "tnum" on, "lnum" on;
+      }
+
+      /* Estilo para números sempre mono */
+      .font-mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+        font-feature-settings: "tnum" on, "lnum" on;
+      }
+
+      /* REMOVE TRADINGVIEW LOGO/ATTRIBUTION */
+      .tv-lightweight-charts-attribution, 
+      a[href*="tradingview.com"],
+      #tradingview-copyright,
+      .tradingview-widget-copyright {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      /* REACT GRID LAYOUT STYLES */
+      .react-grid-layout {
+        position: relative;
+        transition: height 200ms ease;
+      }
+      .react-grid-item {
+        transition: all 200ms ease;
+        transition-property: left, top;
+      }
+      .react-grid-item.cssTransforms {
+        transition-property: transform;
+      }
+      .react-grid-item.resizing {
+        z-index: 100;
+        box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+      }
+      .react-grid-item.react-grid-placeholder {
+        background: rgba(16, 185, 129, 0.1) !important;
+        opacity: 0.5;
+        border: 2px dashed #10b981;
+        border-radius: 8px;
+        z-index: 2;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        -o-user-select: none;
+        user-select: none;
+      }
+      .react-resizable-handle {
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        bottom: 0;
+        right: 0;
+        cursor: se-resize;
+        z-index: 100; /* Over chart */
+      }
+      .react-resizable-handle::after {
+        content: "";
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 8px;
+        height: 8px;
+        border-right: 2px solid #52525b;
+        border-bottom: 2px solid #52525b;
+        transition: border-color 0.2s;
+      }
+      .react-grid-item:hover .react-resizable-handle::after {
+        border-color: #10b981;
+      }
+    </style>
+
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
