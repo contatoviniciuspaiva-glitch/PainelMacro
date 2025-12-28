@@ -43,7 +43,7 @@ CODIGOS_PIB = [
 ]
 
 # --- INFLAÇÃO ---
-CODIGOS_INFLACAO_COMPLETA = [433, 7478, 10843, 10844, 189, 4467, 43399]
+CODIGOS_INFLACAO_COMPLETA = [433, 7478, 10843, 10844, 189, 4467, 43399, 13522]
 CODIGOS_NUCLEOS_BRUTOS = [4466, 11427, 16122, 27839, 28750]
 CODIGOS_GRUPOS_IPCA = [1635, 1636, 1637, 1638, 1639, 1640, 1641, 1642, 1643]
 CODIGO_DIFUSAO = 21379
@@ -238,17 +238,21 @@ def calcular_limites_meta(df_meta_centro):
     if not pd.api.types.is_datetime64_any_dtype(df['date']):
         df['date'] = pd.to_datetime(df['date'])
 
-    # Cria coluna de tolerância padrão (1.5%)
+    # Cria coluna de tolerância padrão (1.5% para >= 2017 e outros casos não cobertos)
     df['tolerancia'] = 1.5 
     
-    # Ajuste Histórico (Regras antigas do CMN)
-    # 2006 a 2016 = 2.0%
+    # Regras Históricas Precisas
+    # Se 2006 <= ano <= 2016: tolerancia = 2.0
     mask_2006_2016 = (df['date'].dt.year >= 2006) & (df['date'].dt.year <= 2016)
     df.loc[mask_2006_2016, 'tolerancia'] = 2.0
     
-    # 2003 a 2005 = 2.5%
+    # Se 2003 <= ano <= 2005: tolerancia = 2.5
     mask_2003_2005 = (df['date'].dt.year >= 2003) & (df['date'].dt.year <= 2005)
     df.loc[mask_2003_2005, 'tolerancia'] = 2.5
+
+    # Se ano <= 2002: tolerancia = 2.0
+    mask_lte_2002 = (df['date'].dt.year <= 2002)
+    df.loc[mask_lte_2002, 'tolerancia'] = 2.0
 
     # Gera os DataFrames de Teto e Piso
     df_teto = df.copy()

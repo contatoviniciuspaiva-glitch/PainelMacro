@@ -3,7 +3,7 @@ echo Iniciando Painel Macro...
 
 :: Inicia o Backend em uma nova janela
 echo Iniciando Backend...
-start "Backend API" cmd /k "cd Backend && python app.py"
+start "Backend API" cmd /k "cd Backend && "C:\Users\conta\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\python.exe" app.py"
 
 :: Aguarda alguns segundos para o backend subir
 timeout /t 5

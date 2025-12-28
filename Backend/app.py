@@ -1,6 +1,17 @@
-import uvicorn
-import time
+import sys
 import os
+print(f"🐍 Python Backend is running!")
+print(f"📂 Executable: {sys.executable}")
+print(f"📂 CWD: {os.getcwd()}")
+try:
+    import uvicorn
+    print("✅ Uvicorn module found.")
+except ImportError:
+    print("❌ Uvicorn module NOT found. Asking pip to install it...")
+    os.system(f"{sys.executable} -m pip install uvicorn fastapi")
+    import uvicorn
+
+import time
 import json
 from dotenv import load_dotenv
 
