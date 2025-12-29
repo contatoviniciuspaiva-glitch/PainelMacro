@@ -778,22 +778,40 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     style={{ backgroundColor: chartSettings.bgColor }}
                     onContextMenu={handleContextMenu}
                 >
-                    {/* Symbol Name Overlay - Indicator Name Watermark */}
-                    <div className="absolute top-4 left-4 z-10 pointer-events-none select-none">
-                        <div className="text-5xl font-black text-zinc-600/20 tracking-tight uppercase leading-none">
-                            {selectedIndicator?.label || 'INDICADOR'}
-                        </div>
-                        <div className="text-lg text-zinc-600/20 mt-2 font-medium">
-                            {selectedIndicator?.category || ''}
+                    {/* CENTER WATERMARK - Large symbol in center of chart */}
+                    <div className="absolute inset-0 flex items-center justify-center z-[1] pointer-events-none select-none">
+                        <div className="text-center">
+                            <div className="text-7xl font-black text-zinc-500/25 tracking-widest uppercase">
+                                {selectedIndicator?.label?.split(' ')[0] || 'INDICADOR'}
+                            </div>
+                            <div className="text-2xl text-zinc-500/20 mt-2 font-medium">
+                                {selectedIndicator?.label || ''}
+                            </div>
                         </div>
                     </div>
 
-                    {/* Price Labels */}
+                    {/* TOP-LEFT: Compact Indicator Info + Value (TradingView style) */}
+                    <div className="absolute top-2 left-2 z-10 pointer-events-none select-none">
+                        <div className="flex items-center gap-2 text-xs">
+                            <span className="text-zinc-400 font-medium">
+                                {selectedIndicator?.label || 'Indicador'}
+                            </span>
+                            {lastValue && (
+                                <span className="text-blue-400 font-bold">
+                                    {lastValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* TOP-RIGHT: Current Value Badge */}
                     {lastValue && (
-                        <div className="absolute top-4 right-[90px] z-10 text-right pointer-events-none">
-                            <div className="flex items-center gap-2">
-                                <span className="text-2xl font-bold text-white">{lastValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                <span className={`px-2 py-0.5 rounded text-xs font-bold ${changePercent >= 0 ? 'bg-emerald-500/20 text-emerald-500' : 'bg-rose-500/20 text-rose-500'}`}>
+                        <div className="absolute top-[60px] right-2 z-10 pointer-events-none">
+                            <div className="flex flex-col items-end gap-1">
+                                <span className="px-2 py-0.5 rounded text-sm font-bold bg-blue-600/90 text-white">
+                                    {lastValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${changePercent >= 0 ? 'bg-emerald-500/80 text-white' : 'bg-rose-500/80 text-white'}`}>
                                     {changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%
                                 </span>
                             </div>
@@ -802,7 +820,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                     {/* Active Comparisons */}
                     {activeIndicators.length > 0 && (
-                        <div className="absolute top-16 left-4 z-10 flex flex-wrap gap-2">
+                        <div className="absolute top-8 left-2 z-10 flex flex-wrap gap-2">
                             {activeIndicators.map(ai => (
                                 <div key={ai.code} className="flex items-center gap-2 bg-zinc-900/90 backdrop-blur-sm px-2 py-1 rounded border border-zinc-800">
                                     <div className="w-3 h-1 rounded" style={{ backgroundColor: ai.color }} />
