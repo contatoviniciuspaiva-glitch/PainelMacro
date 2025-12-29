@@ -406,6 +406,61 @@ export const fetchScatterData = async (xId: number, yId: number, view: 'mensal' 
     }
 };
 
+// --- SCATTER ANNUAL (CONSOLIDATED PRE-COMPUTED) ---
+export interface ScatterAnnualIndicator {
+    column: string;
+    label: string;
+    unit: string;
+}
+
+export const SCATTER_ANNUAL_INDICATORS: ScatterAnnualIndicator[] = [
+    { column: 'ibcbr_crescimento', label: 'IBC-Br (Crescimento %)', unit: '%' },
+    { column: 'ipca_anual', label: 'IPCA Anual', unit: '%' },
+    { column: 'igpm_anual', label: 'IGPM Anual', unit: '%' },
+    { column: 'desemprego_media', label: 'Desemprego Média', unit: '%' },
+    { column: 'desemprego_variacao', label: 'Desemprego Δ (Okun)', unit: 'p.p.' },
+    { column: 'caged_acumulado', label: 'CAGED Saldo Anual', unit: 'mil' },
+    { column: 'fiscal_pib', label: 'Resultado Primário/PIB', unit: '%' },
+    { column: 'selic_media', label: 'Selic Média', unit: '%' },
+    { column: 'commodities_var', label: 'IC-Br Commodities Var.', unit: '%' },
+    { column: 'inadimplencia_pf', label: 'Inadimplência PF', unit: '%' },
+    { column: 'varejo_crescimento', label: 'Varejo Crescimento', unit: '%' },
+];
+
+export const fetchScatterAnnualData = async (xColumn: string, yColumn: string): Promise<ScatterDataPoint[]> => {
+    try {
+        console.log('[fetchScatterAnnualData] Buscando dados:', { xColumn, yColumn });
+
+        // Query direta à tabela materializada (contorna problemas de cache do RPC)
+        const { data, error } = await supabase
+            .from('analytics_scatter_annual')
+            .select(`ano, ${xColumn}, ${yColumn}`)
+            .not(xColumn, 'is', null)
+            .not(yColumn, 'is', null)
+            .order('ano', { ascending: true });
+
+        if (error) {
+            console.error('[fetchScatterAnnualData] Erro Supabase:', error);
+            throw error;
+        }
+
+        console.log('[fetchScatterAnnualData] Dados recebidos:', data?.length || 0, 'registros');
+
+        // Mapeia para o formato esperado
+        const result = (data || []).map((row: any) => ({
+            periodo: String(row.ano),
+            valor_x: row[xColumn] as number,
+            valor_y: row[yColumn] as number
+        }));
+
+        console.log('[fetchScatterAnnualData] Resultado mapeado:', result);
+        return result;
+    } catch (e) {
+        console.error('[fetchScatterAnnualData] Exceção:', e);
+        return [];
+    }
+};
+
 // --- MAPPERS ---
 
 const mapSupabaseViewData = (data: any[]) => {

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, BarChart2, Activity, TrendingUp, Layers, Palette, Grid, MousePointer2, Search, Check, Plus, Trash2, AlertTriangle, Monitor, ArrowLeft, ArrowRight, Settings, Maximize, Divide, AlignCenter, AlignLeft, AlignRight, AlignJustify, Calendar, Hash, ChevronDown, Tag, Clock, Type, Bold, ScatterChart, Grid3X3, LayoutTemplate, BoxSelect, PieChart, Gauge, ArrowLeftRight, Save, Code, Calculator, FunctionSquare, Eye, EyeOff, Info, CalendarDays } from 'lucide-react';
 import { MacroIndicator } from '../../config/indicators';
 import { AdvancedChartWidget, WidgetConfig, SeriesConfig } from './AdvancedChartWidget';
-import { fetchRecessions, getRecessionClusters } from '../../services/api';
+import { fetchRecessions, getRecessionClusters, SCATTER_ANNUAL_INDICATORS } from '../../services/api';
 import { FormulaBuilderModal } from './FormulaBuilderModal';
 
 interface WidgetBuilderModalProps {
@@ -484,7 +484,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                 <div className="mb-4">
                                                     <label className="text-[10px] text-zinc-400 block mb-1.5 uppercase font-bold flex items-center gap-2">
                                                         Agrupamento Temporal
-                                                        <Info size={12} className="text-zinc-600" title="A visão anual calcula a média de todos os meses do ano." />
+                                                        <Info size={12} className="text-zinc-600" title="A visão anual usa indicadores pré-calculados com transformações apropriadas." />
                                                     </label>
                                                     <div className="flex bg-black rounded p-1 border border-zinc-800">
                                                         <button
@@ -497,57 +497,184 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             onClick={() => setConfig(p => ({ ...p, scatterGranularity: 'yearly' }))}
                                                             className={`flex-1 py-1.5 rounded text-[10px] font-bold uppercase transition-colors ${config.scatterGranularity === 'yearly' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
                                                         >
-                                                            Média Anual
+                                                            Anual Consolidado
                                                         </button>
                                                     </div>
                                                 </div>
 
-                                                <div className="grid grid-cols-1 gap-4">
-                                                    {/* Eixo X */}
-                                                    <div>
-                                                        <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo X</label>
-                                                        <select
-                                                            className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
-                                                            value={config.scatterXIndicator?.code || ''}
-                                                            onChange={(e) => {
-                                                                const code = parseInt(e.target.value);
-                                                                const ind = availableIndicators.find(i => i.code === code);
-                                                                if (ind) setConfig(p => ({ ...p, scatterXIndicator: { code: ind.code, label: ind.label } }));
-                                                            }}
-                                                        >
-                                                            <option value="" disabled>Selecione...</option>
-                                                            {availableIndicators.sort((a, b) => a.label.localeCompare(b.label)).map(s => (
-                                                                <option key={s.code} value={s.code}>{s.label}</option>
-                                                            ))}
-                                                        </select>
-                                                    </div>
+                                                {/* MENSAL: Usa indicadores normais */}
+                                                {config.scatterGranularity === 'monthly' && (
+                                                    <div className="grid grid-cols-1 gap-4">
+                                                        {/* Eixo X */}
+                                                        <div>
+                                                            <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo X</label>
+                                                            <select
+                                                                className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                                                                value={config.scatterXIndicator?.code || ''}
+                                                                onChange={(e) => {
+                                                                    const code = parseInt(e.target.value);
+                                                                    const ind = availableIndicators.find(i => i.code === code);
+                                                                    if (ind) setConfig(p => ({ ...p, scatterXIndicator: { code: ind.code, label: ind.label } }));
+                                                                }}
+                                                            >
+                                                                <option value="" disabled>Selecione...</option>
+                                                                {availableIndicators.sort((a, b) => a.label.localeCompare(b.label)).map(s => (
+                                                                    <option key={s.code} value={s.code}>{s.label}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
 
-                                                    {/* Eixo Y */}
-                                                    <div>
-                                                        <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo Y</label>
-                                                        <select
-                                                            className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
-                                                            value={config.scatterYIndicator?.code || ''}
-                                                            onChange={(e) => {
-                                                                const code = parseInt(e.target.value);
-                                                                const ind = availableIndicators.find(i => i.code === code);
-                                                                if (ind) setConfig(p => ({ ...p, scatterYIndicator: { code: ind.code, label: ind.label } }));
-                                                            }}
-                                                        >
-                                                            <option value="" disabled>Selecione...</option>
-                                                            {availableIndicators.sort((a, b) => a.label.localeCompare(b.label)).map(s => (
-                                                                <option
-                                                                    key={s.code}
-                                                                    value={s.code}
-                                                                    disabled={s.code === config.scatterXIndicator?.code}
-                                                                    className={s.code === config.scatterXIndicator?.code ? 'text-zinc-600' : ''}
-                                                                >
-                                                                    {s.label}
-                                                                </option>
-                                                            ))}
-                                                        </select>
+                                                        {/* Eixo Y */}
+                                                        <div>
+                                                            <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo Y</label>
+                                                            <select
+                                                                className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                                                                value={config.scatterYIndicator?.code || ''}
+                                                                onChange={(e) => {
+                                                                    const code = parseInt(e.target.value);
+                                                                    const ind = availableIndicators.find(i => i.code === code);
+                                                                    if (ind) setConfig(p => ({ ...p, scatterYIndicator: { code: ind.code, label: ind.label } }));
+                                                                }}
+                                                            >
+                                                                <option value="" disabled>Selecione...</option>
+                                                                {availableIndicators.sort((a, b) => a.label.localeCompare(b.label)).map(s => (
+                                                                    <option
+                                                                        key={s.code}
+                                                                        value={s.code}
+                                                                        disabled={s.code === config.scatterXIndicator?.code}
+                                                                        className={s.code === config.scatterXIndicator?.code ? 'text-zinc-600' : ''}
+                                                                    >
+                                                                        {s.label}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
                                                     </div>
-                                                </div>
+                                                )}
+
+                                                {/* ANUAL: Usa indicadores consolidados pré-calculados */}
+                                                {config.scatterGranularity === 'yearly' && (
+                                                    <div className="grid grid-cols-1 gap-4">
+                                                        <div className="bg-emerald-900/20 border border-emerald-500/30 rounded p-2 mb-2">
+                                                            <p className="text-[10px] text-emerald-400">
+                                                                <strong>Modo Consolidado:</strong> Indicadores pré-calculados com transformações apropriadas (acumulados, médias, variações %).
+                                                            </p>
+                                                        </div>
+                                                        {/* Eixo X - Annual */}
+                                                        <div>
+                                                            <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo X (Anual)</label>
+                                                            <select
+                                                                className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                                                                value={config.scatterXAnnualColumn || ''}
+                                                                onChange={(e) => {
+                                                                    const col = e.target.value;
+                                                                    const ind = SCATTER_ANNUAL_INDICATORS.find(i => i.column === col);
+                                                                    if (ind) setConfig(p => ({ ...p, scatterXAnnualColumn: col, scatterXIndicator: { code: 0, label: ind.label } }));
+                                                                }}
+                                                            >
+                                                                <option value="" disabled>Selecione...</option>
+                                                                {SCATTER_ANNUAL_INDICATORS.map(s => (
+                                                                    <option key={s.column} value={s.column}>{s.label}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+
+                                                        {/* Eixo Y - Annual */}
+                                                        <div>
+                                                            <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo Y (Anual)</label>
+                                                            <select
+                                                                className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
+                                                                value={config.scatterYAnnualColumn || ''}
+                                                                onChange={(e) => {
+                                                                    const col = e.target.value;
+                                                                    const ind = SCATTER_ANNUAL_INDICATORS.find(i => i.column === col);
+                                                                    if (ind) setConfig(p => ({ ...p, scatterYAnnualColumn: col, scatterYIndicator: { code: 0, label: ind.label } }));
+                                                                }}
+                                                            >
+                                                                <option value="" disabled>Selecione...</option>
+                                                                {SCATTER_ANNUAL_INDICATORS.map(s => (
+                                                                    <option
+                                                                        key={s.column}
+                                                                        value={s.column}
+                                                                        disabled={s.column === config.scatterXAnnualColumn}
+                                                                        className={s.column === config.scatterXAnnualColumn ? 'text-zinc-600' : ''}
+                                                                    >
+                                                                        {s.label}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+
+                                                        {/* Escala Customizada */}
+                                                        <div className="mt-4 pt-4 border-t border-zinc-700">
+                                                            <h4 className="text-[10px] text-zinc-500 uppercase font-bold mb-3 flex items-center gap-2">
+                                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12H3M21 6H3M21 18H3" /></svg>
+                                                                Escalas dos Eixos
+                                                            </h4>
+                                                            <div className="grid grid-cols-2 gap-3">
+                                                                <div>
+                                                                    <label className="text-[9px] text-zinc-500 block mb-1">Eixo X (Min)</label>
+                                                                    <input
+                                                                        type="number"
+                                                                        step="0.1"
+                                                                        placeholder="Auto"
+                                                                        value={config.scatterXMin ?? ''}
+                                                                        onChange={(e) => setConfig(p => ({ ...p, scatterXMin: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                                                        className="w-full bg-black border border-zinc-700 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="text-[9px] text-zinc-500 block mb-1">Eixo X (Max)</label>
+                                                                    <input
+                                                                        type="number"
+                                                                        step="0.1"
+                                                                        placeholder="Auto"
+                                                                        value={config.scatterXMax ?? ''}
+                                                                        onChange={(e) => setConfig(p => ({ ...p, scatterXMax: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                                                        className="w-full bg-black border border-zinc-700 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="text-[9px] text-zinc-500 block mb-1">Eixo Y (Min)</label>
+                                                                    <input
+                                                                        type="number"
+                                                                        step="0.1"
+                                                                        placeholder="Auto"
+                                                                        value={config.scatterYMin ?? ''}
+                                                                        onChange={(e) => setConfig(p => ({ ...p, scatterYMin: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                                                        className="w-full bg-black border border-zinc-700 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="text-[9px] text-zinc-500 block mb-1">Eixo Y (Max)</label>
+                                                                    <input
+                                                                        type="number"
+                                                                        step="0.1"
+                                                                        placeholder="Auto"
+                                                                        value={config.scatterYMax ?? ''}
+                                                                        onChange={(e) => setConfig(p => ({ ...p, scatterYMax: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                                                        className="w-full bg-black border border-zinc-700 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Toggle YTD */}
+                                                        <div className="mt-3">
+                                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={config.scatterShowYtd ?? true}
+                                                                    onChange={(e) => setConfig(prev => ({ ...prev, scatterShowYtd: e.target.checked }))}
+                                                                    className="accent-amber-500 w-4 h-4 rounded border-zinc-700 bg-zinc-800"
+                                                                />
+                                                                <span className="text-xs text-zinc-300">
+                                                                    Destacar ponto <span className="text-amber-500 font-bold">{new Date().getFullYear()} YTD</span>
+                                                                </span>
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 

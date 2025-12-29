@@ -435,6 +435,149 @@ def processar_diferencial_fgv(conn):
 # 4. EXECUÇÃO PRINCIPAL
 # =============================================================================
 
+def refresh_analytics_scatter_annual(conn):
+    """
+    Atualiza a tabela analytics_scatter_annual com dados mais recentes.
+    Inclui dados YTD do ano corrente.
+    """
+    print("📊 Atualizando analytics_scatter_annual...")
+    try:
+        cur = conn.cursor()
+        
+        # Delete dados existentes para recalcular
+        cur.execute("DELETE FROM analytics_scatter_annual WHERE ano IS NOT NULL")
+        
+        # Reinsere todos os dados calculados
+        sql = """
+        INSERT INTO analytics_scatter_annual (
+            ano, ibcbr_crescimento, ipca_anual, igpm_anual, 
+            desemprego_media, desemprego_variacao, caged_acumulado, fiscal_pib,
+            selic_media, commodities_var, inadimplencia_pf, varejo_crescimento
+        )
+        WITH crescimento AS (
+            SELECT 
+                EXTRACT(YEAR FROM date)::INTEGER AS ano,
+                series_code,
+                AVG(value) AS media_anual
+            FROM economic_data
+            WHERE series_code IN (24364, 27574, 28485)
+            GROUP BY EXTRACT(YEAR FROM date), series_code
+        ),
+        crescimento_yoy AS (
+            SELECT 
+                c1.ano,
+                c1.series_code,
+                CASE 
+                    WHEN c2.media_anual IS NOT NULL AND c2.media_anual != 0 
+                    THEN ((c1.media_anual / c2.media_anual) - 1) * 100
+                    ELSE NULL
+                END AS valor_anual
+            FROM crescimento c1
+            LEFT JOIN crescimento c2 ON c1.series_code = c2.series_code AND c1.ano = c2.ano + 1
+        ),
+        inflacao AS (
+            SELECT 
+                EXTRACT(YEAR FROM date)::INTEGER AS ano,
+                series_code,
+                (EXP(SUM(LN(1 + GREATEST(value, -99)/100))) - 1) * 100 AS valor_anual
+            FROM economic_data
+            WHERE series_code IN (433, 189)
+              AND value IS NOT NULL
+            GROUP BY EXTRACT(YEAR FROM date), series_code
+        ),
+        nivel_medio AS (
+            SELECT 
+                EXTRACT(YEAR FROM date)::INTEGER AS ano,
+                series_code,
+                AVG(value) AS valor_anual
+            FROM economic_data
+            WHERE series_code IN (24369, 4189, 21084)
+            GROUP BY EXTRACT(YEAR FROM date), series_code
+        ),
+        -- Variação do Desemprego (Okun's Law) - p.p. ano a ano
+        desemprego_var AS (
+            SELECT 
+                n1.ano,
+                99369 AS series_code,  -- Código virtual para variação
+                n1.valor_anual - COALESCE(n2.valor_anual, n1.valor_anual) AS valor_anual
+            FROM nivel_medio n1
+            LEFT JOIN nivel_medio n2 ON n1.series_code = n2.series_code AND n1.ano = n2.ano + 1
+            WHERE n1.series_code = 24369
+        ),
+        fluxo AS (
+            SELECT 
+                EXTRACT(YEAR FROM date)::INTEGER AS ano,
+                series_code,
+                SUM(value) AS valor_anual
+            FROM economic_data
+            WHERE series_code = 28763
+            GROUP BY EXTRACT(YEAR FROM date), series_code
+        ),
+        fiscal AS (
+            -- Dezembro para anos completos, último mês disponível para ano corrente (YTD)
+            SELECT DISTINCT ON (EXTRACT(YEAR FROM date))
+                EXTRACT(YEAR FROM date)::INTEGER AS ano,
+                series_code,
+                value AS valor_anual
+            FROM economic_data
+            WHERE series_code = 5793
+            ORDER BY EXTRACT(YEAR FROM date), date DESC
+        ),
+        uniao AS (
+            SELECT ano, series_code, valor_anual FROM crescimento_yoy WHERE valor_anual IS NOT NULL
+            UNION ALL
+            SELECT ano, series_code, valor_anual FROM inflacao
+            UNION ALL
+            SELECT ano, series_code, valor_anual FROM nivel_medio
+            UNION ALL
+            SELECT ano, series_code, valor_anual FROM desemprego_var
+            UNION ALL
+            SELECT ano, series_code, valor_anual FROM fluxo
+            UNION ALL
+            SELECT ano, series_code, valor_anual FROM fiscal
+        )
+        SELECT 
+            ano,
+            MAX(CASE WHEN series_code = 24364 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 433 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 189 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 24369 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 99369 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 28763 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 5793 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 4189 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 27574 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 21084 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 28485 THEN valor_anual END)
+        FROM uniao
+        GROUP BY ano
+        ORDER BY ano
+        ON CONFLICT (ano) DO UPDATE SET
+            ibcbr_crescimento = EXCLUDED.ibcbr_crescimento,
+            ipca_anual = EXCLUDED.ipca_anual,
+            igpm_anual = EXCLUDED.igpm_anual,
+            desemprego_media = EXCLUDED.desemprego_media,
+            desemprego_variacao = EXCLUDED.desemprego_variacao,
+            caged_acumulado = EXCLUDED.caged_acumulado,
+            fiscal_pib = EXCLUDED.fiscal_pib,
+            selic_media = EXCLUDED.selic_media,
+            commodities_var = EXCLUDED.commodities_var,
+            inadimplencia_pf = EXCLUDED.inadimplencia_pf,
+            varejo_crescimento = EXCLUDED.varejo_crescimento;
+        """
+        cur.execute(sql)
+        conn.commit()
+        
+        # Conta registros inseridos
+        cur.execute("SELECT COUNT(*) FROM analytics_scatter_annual")
+        count = cur.fetchone()[0]
+        print(f"   ✅ analytics_scatter_annual atualizada: {count} anos.")
+        
+    except Exception as e:
+        print(f"   ❌ Erro ao atualizar analytics_scatter_annual: {e}")
+        conn.rollback()
+
+
 def run_etl():
     print("🚀 [1] Iniciando ETL Master (Completo)...")
     conn = None
@@ -544,6 +687,9 @@ def run_etl():
         processar_nucleo_composto(conn)
         processar_externo_composto(conn)
         processar_diferencial_fgv(conn)
+        
+        # --- ATUALIZA TABELA CONSOLIDADA ANUAL ---
+        refresh_analytics_scatter_annual(conn)
 
     except Exception as e_crit:
         print(f"❌ Falha Geral: {e_crit}")
@@ -551,5 +697,45 @@ def run_etl():
         if conn: conn.close()
         print("🏁 Fim.")
 
+
+def run_scheduler():
+    """
+    Modo scheduler: Executa ETL diariamente às 3:30 AM.
+    Para rodar: python etl_master.py --schedule
+    """
+    try:
+        from apscheduler.schedulers.blocking import BlockingScheduler
+        from apscheduler.triggers.cron import CronTrigger
+    except ImportError:
+        print("❌ APScheduler não instalado. Execute: pip install apscheduler")
+        return
+    
+    print("⏰ Iniciando Scheduler ETL...")
+    print("   📅 Agendado para: 03:30 AM (diariamente)")
+    print("   Pressione Ctrl+C para parar.\n")
+    
+    scheduler = BlockingScheduler()
+    
+    # Agenda para 3:30 AM todo dia
+    scheduler.add_job(
+        run_etl,
+        CronTrigger(hour=3, minute=30),
+        id='etl_daily',
+        name='ETL Master Diário',
+        misfire_grace_time=3600  # 1 hora de tolerância
+    )
+    
+    try:
+        scheduler.start()
+    except (KeyboardInterrupt, SystemExit):
+        print("\n🛑 Scheduler encerrado.")
+
+
 if __name__ == "__main__":
-    run_etl()
+    import sys
+    
+    if len(sys.argv) > 1 and sys.argv[1] == '--schedule':
+        run_scheduler()
+    else:
+        run_etl()
+

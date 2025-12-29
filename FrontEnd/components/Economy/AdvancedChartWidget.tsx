@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as echarts from 'echarts';
 import { X, Maximize2, Edit2, Activity, GripHorizontal, CheckSquare, Square, Layers, Settings, Clock, Percent, TrendingUp, TrendingDown, CalendarDays, Eye, EyeOff, Palette, ChevronDown, ChevronUp } from 'lucide-react';
 import { MacroIndicator } from '../../config/indicators';
-import { fetchIndicatorData, fetchScatterData } from '../../services/api';
+import { fetchIndicatorData, fetchScatterData, fetchScatterAnnualData } from '../../services/api';
 
 export interface SeriesConfig {
     id: string;
@@ -57,6 +57,16 @@ export interface WidgetConfig {
     // Scatter Pro Config
     scatterXIndicator?: { code: number; label: string };
     scatterYIndicator?: { code: number; label: string };
+    // Scatter Annual Consolidated (pre-computed)
+    scatterXAnnualColumn?: string;
+    scatterYAnnualColumn?: string;
+    // Scatter Axis Scales
+    scatterXMin?: number;
+    scatterXMax?: number;
+    scatterYMin?: number;
+    scatterYMax?: number;
+    // Scatter YTD Point
+    scatterShowYtd?: boolean;
     // Seasonality Specific
     seasShowRealLines?: boolean;
     seasShowAverage?: boolean;
@@ -677,13 +687,24 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
                 // --- NEW SCATTER PLOT LOGIC VIA RPC ---
                 if (config.chartType === 'scatter' && config.scatterXIndicator && config.scatterYIndicator) {
-                    // Mapeia granularidade para o formato esperado pela API (mensal/anual)
-                    const granularity = config.scatterGranularity === 'yearly' ? 'anual' : 'mensal';
-                    const scatterData = await fetchScatterData(
-                        config.scatterXIndicator.code,
-                        config.scatterYIndicator.code,
-                        granularity
-                    );
+                    let scatterData: { periodo: string; valor_x: number; valor_y: number }[] = [];
+
+                    // CHECK IF USING ANNUAL CONSOLIDATED DATA
+                    if (config.scatterGranularity === 'yearly' && config.scatterXAnnualColumn && config.scatterYAnnualColumn) {
+                        // Use pre-computed annual data from analytics_scatter_annual
+                        scatterData = await fetchScatterAnnualData(
+                            config.scatterXAnnualColumn,
+                            config.scatterYAnnualColumn
+                        );
+                    } else {
+                        // Use standard RPC for monthly data or legacy annual
+                        const granularity = config.scatterGranularity === 'yearly' ? 'anual' : 'mensal';
+                        scatterData = await fetchScatterData(
+                            config.scatterXIndicator.code,
+                            config.scatterYIndicator.code,
+                            granularity
+                        );
+                    }
 
                     if (!isMounted || chart.isDisposed()) return;
 
@@ -705,6 +726,11 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         ];
                     }
 
+                    // Separar ponto YTD (ano atual) dos demais
+                    const currentYear = new Date().getFullYear().toString();
+                    const ytdPoint = plotData.find(d => String(d[2]).startsWith(currentYear));
+                    const historicalData = plotData.filter(d => !String(d[2]).startsWith(currentYear));
+
                     const echartsOption: echarts.EChartsOption = {
                         backgroundColor: 'transparent',
                         grid: { top: 40, right: 30, bottom: 30, left: 40, containLabel: true },
@@ -717,7 +743,9 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             formatter: (params: any) => {
                                 if (params.seriesType === 'line') return '';
                                 const d = params.value;
-                                return `<b>${d[2]}</b><br/>${config.scatterXIndicator?.label}: ${d[0].toFixed(2)}<br/>${config.scatterYIndicator?.label}: ${d[1].toFixed(2)}`;
+                                const isYtd = String(d[2]).startsWith(currentYear);
+                                const yearLabel = isYtd ? `${d[2]} (YTD)` : d[2];
+                                return `<b>${yearLabel}</b><br/>${config.scatterXIndicator?.label}: ${d[0]?.toFixed(2) || 'N/A'}<br/>${config.scatterYIndicator?.label}: ${d[1]?.toFixed(2) || 'N/A'}`;
                             }
                         },
                         xAxis: {
@@ -725,7 +753,9 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             name: config.scatterXIndicator.label,
                             nameLocation: 'middle',
                             nameGap: 25,
-                            scale: true,
+                            scale: config.scatterXMin === undefined && config.scatterXMax === undefined,
+                            min: config.scatterXMin,
+                            max: config.scatterXMax,
                             axisLabel: { color: '#71717a', fontSize: 10 },
                             splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine } },
                             axisLine: { show: true, lineStyle: { color: '#27272a' } }
@@ -733,7 +763,9 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         yAxis: {
                             type: 'value',
                             name: config.scatterYIndicator.label,
-                            scale: true,
+                            scale: config.scatterYMin === undefined && config.scatterYMax === undefined,
+                            min: config.scatterYMin,
+                            max: config.scatterYMax,
                             axisLabel: { color: '#71717a', fontSize: 10 },
                             splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine } },
                             axisLine: { show: true, lineStyle: { color: '#27272a' } }
@@ -741,17 +773,15 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         series: [
                             {
                                 type: 'scatter',
-                                name: 'Dispersão',
-                                data: plotData,
+                                name: 'Histórico',
+                                data: historicalData,
                                 symbolSize: config.scatterGranularity === 'yearly' ? 12 : 6,
                                 itemStyle: { color: config.themeColor || '#10b981', opacity: 0.8, borderColor: '#fff', borderWidth: 1 },
                                 label: {
                                     show: true,
                                     formatter: (param: any) => {
                                         const label = param.value[2];
-                                        // Formatar data dependendo da granularidade
                                         if (config.scatterGranularity === 'yearly') return label.substring(0, 4);
-                                        // Se for data completa YYYY-MM-DD
                                         if (label.length >= 7) return label.substring(2, 7).replace('-', '/');
                                         return label;
                                     },
@@ -760,6 +790,22 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                     color: '#71717a'
                                 }
                             },
+                            // Ponto YTD destacado (cor diferente - laranja/amarelo)
+                            ...(config.scatterShowYtd !== false && ytdPoint ? [{
+                                type: 'scatter' as const,
+                                name: `${currentYear} YTD`,
+                                data: [ytdPoint],
+                                symbolSize: 16,
+                                itemStyle: { color: '#f59e0b', opacity: 1, borderColor: '#fff', borderWidth: 2 },
+                                label: {
+                                    show: true,
+                                    formatter: () => `${currentYear}*`,
+                                    position: 'top' as const,
+                                    fontSize: 11,
+                                    fontWeight: 'bold' as const,
+                                    color: '#f59e0b'
+                                }
+                            }] : []),
                             {
                                 type: 'line',
                                 name: 'Tendência',
