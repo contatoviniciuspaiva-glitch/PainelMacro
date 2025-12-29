@@ -45,6 +45,9 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
     const [showRecessions, setShowRecessions] = useState(false);
     const [recessionClusters, setRecessionClusters] = useState<RecessionCluster[]>([]);
 
+    // View Mode State
+    const [viewMode, setViewMode] = useState<'value' | 'mom' | 'yoy' | 'acum_12m'>('value');
+
     // Notepad State
     const [note, setNote] = useState('');
 
@@ -211,49 +214,80 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
         loadData();
     }, [indicator]);
 
+    // --- VIEW MODE OPTIONS ---
+    const VIEW_MODES = [
+        { id: 'value', label: 'Valor', field: 'value' },
+        { id: 'mom', label: 'MoM %', field: 'mom' },
+        { id: 'yoy', label: 'YoY %', field: 'yoy' },
+        { id: 'acum_12m', label: '12M %', field: 'acum_12m' }
+    ];
+
+    // Get current display unit based on view mode
+    const getDisplayUnit = () => {
+        if (viewMode === 'value') return indicator.unit;
+        return '%';
+    };
+
     // --- ECHARTS OPTIONS ---
     const chartOptions = useMemo(() => {
         if (chartData.length === 0) return {};
+
+        // Prepare data based on view mode
+        const displayData = chartData
+            .map(d => {
+                const val = viewMode === 'value' ? d.value : d[viewMode];
+                return [d.date, val !== undefined && val !== null ? Number(val) : null];
+            })
+            .filter(d => d[1] !== null);
 
         // Prepare markArea for recessions
         const markAreaData: any[] = [];
         if (showRecessions && recessionClusters.length > 0) {
             recessionClusters.forEach((cluster: RecessionCluster) => {
                 markAreaData.push([
-                    { xAxis: cluster.start, itemStyle: { color: 'rgba(255, 80, 80, 0.12)' } },
+                    { xAxis: cluster.start, itemStyle: { color: 'rgba(255, 80, 80, 0.15)' } },
                     { xAxis: cluster.end }
                 ]);
             });
         }
 
         // Find start index for 2000
-        const startFrom2000Index = chartData.findIndex(d => d.date >= '2000-01-01');
+        const startFrom2000Index = displayData.findIndex(d => d[0] >= '2000-01-01');
         const startIndex = startFrom2000Index > 0 ? startFrom2000Index : 0;
+
+        // Get unit for display
+        const displayUnit = viewMode === 'value' ? indicator.unit : '%';
 
         return {
             backgroundColor: '#09090b',
-            animation: true,
+            animation: false,
             tooltip: {
                 trigger: 'axis',
-                backgroundColor: '#18181b',
-                borderColor: '#27272a',
+                show: true,
+                confine: true,
+                backgroundColor: 'rgba(24, 24, 27, 0.95)',
+                borderColor: '#3f3f46',
                 borderWidth: 1,
-                textStyle: { color: '#e4e4e7', fontSize: 11, fontFamily: 'Inter' },
+                padding: [10, 14],
+                textStyle: { color: '#e4e4e7', fontSize: 12, fontFamily: 'Inter' },
                 axisPointer: {
-                    type: 'cross',
-                    lineStyle: { color: '#52525b' },
-                    crossStyle: { color: '#52525b' }
+                    type: 'line',
+                    lineStyle: { color: '#52525b', type: 'dashed' }
                 },
                 formatter: (params: any) => {
+                    if (!params || params.length === 0) return '';
                     const point = params[0];
-                    if (!point) return '';
-                    const date = new Date(point.axisValue);
-                    const formattedDate = date.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
-                    return `<div style="font-family: Inter; font-size: 11px;">
-                        <div style="color: #71717a; margin-bottom: 4px;">${formattedDate}</div>
-                        <div style="display: flex; align-items: center; gap: 6px;">
-                            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${point.color};"></span>
-                            <span style="font-weight: 600; color: #fff;">${point.value?.toFixed(2)} ${indicator.unit}</span>
+                    if (!point || !point.value) return '';
+                    const dateStr = point.value[0];
+                    const value = point.value[1];
+                    const date = new Date(dateStr);
+                    const formattedDate = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+                    const sign = viewMode !== 'value' && value > 0 ? '+' : '';
+                    return `<div style="font-family: Inter, system-ui, sans-serif;">
+                        <div style="color: #a1a1aa; font-size: 11px; margin-bottom: 8px; font-weight: 500;">${formattedDate}</div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#10b981;box-shadow: 0 0 6px rgba(16,185,129,0.5);"></span>
+                            <span style="font-size: 16px; font-weight: 700; color: #ffffff;">${sign}${value?.toFixed(2)} <span style="font-size: 12px; color: #a1a1aa;">${displayUnit}</span></span>
                         </div>
                     </div>`;
                 }
@@ -322,10 +356,11 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                 {
                     name: indicator.label,
                     type: 'line',
-                    data: chartData.map(d => [d.date, Number(d.value)]),
+                    data: displayData,
                     lineStyle: { color: '#10b981', width: 2 },
                     itemStyle: { color: '#10b981' },
                     showSymbol: false,
+                    smooth: false,
                     areaStyle: {
                         color: {
                             type: 'linear',
@@ -343,7 +378,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                 }
             ]
         };
-    }, [chartData, showRecessions, recessionClusters, indicator]);
+    }, [chartData, showRecessions, recessionClusters, indicator, viewMode]);
 
     return (
         <div className="flex flex-col h-full w-full bg-[#09090b] text-zinc-300 relative overflow-hidden">
@@ -401,12 +436,28 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                             {/* BOTÃO TOGGLE RECESSÕES */}
                             <button
                                 onClick={handleRecessionToggle}
-                                className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors backdrop-blur-sm border ${showRecessions ? 'bg-zinc-800 text-white border-zinc-600' : 'bg-zinc-900/80 text-zinc-500 border-zinc-800 hover:text-zinc-300'}`}
+                                className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors backdrop-blur-sm border ${showRecessions ? 'bg-rose-500/20 text-rose-400 border-rose-500/30' : 'bg-zinc-900/80 text-zinc-500 border-zinc-800 hover:text-zinc-300'}`}
                                 title="Destacar períodos de recessão (CODACE)"
                             >
-                                {showRecessions ? <Eye size={12} className="text-emerald-500" /> : <EyeOff size={12} />}
+                                {showRecessions ? <Eye size={12} className="text-rose-400" /> : <EyeOff size={12} />}
                                 Recessões
                             </button>
+                        </div>
+
+                        {/* VIEW MODE SELECTOR */}
+                        <div className="absolute top-3 right-4 z-10 flex items-center gap-1 bg-zinc-900/90 backdrop-blur-sm rounded border border-zinc-800 p-1">
+                            {VIEW_MODES.map(mode => (
+                                <button
+                                    key={mode.id}
+                                    onClick={() => setViewMode(mode.id as any)}
+                                    className={`px-2.5 py-1 rounded text-[10px] font-bold uppercase transition-all ${viewMode === mode.id
+                                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                        : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                                        }`}
+                                >
+                                    {mode.label}
+                                </button>
+                            ))}
                         </div>
 
                         {loading && (

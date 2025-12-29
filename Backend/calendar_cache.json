@@ -65,7 +65,7 @@
         "Currency": "USD",
         "Impact": "Low",
         "Event": "3-Month Bill Auction",
-        "Actual": "",
+        "Actual": "3.570%",
         "Forecast": "",
         "Previous": "3.560%"
     },
@@ -75,109 +75,9 @@
         "Currency": "USD",
         "Impact": "Low",
         "Event": "6-Month Bill Auction",
-        "Actual": "",
+        "Actual": "3.500%",
         "Forecast": "",
         "Previous": "3.485%"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "High",
-        "Event": "Crude Oil Inventories",
-        "Actual": "",
-        "Forecast": "-2.000M",
-        "Previous": "-1.274M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "EIA Refinery Crude Runs  (WoW)",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "0.128M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "Crude Oil Imports",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "-0.719M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Medium",
-        "Event": "Cushing Crude Oil Inventories",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "-0.742M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "Distillate Fuel Production",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "-0.228M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "EIA Weekly Distillates Stocks",
-        "Actual": "",
-        "Forecast": "0.500M",
-        "Previous": "1.712M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "Gasoline Production",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "0.033M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "Heating Oil Stockpiles",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "0.267M"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "EIA Weekly Refinery Utilization Rates (WoW)",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": "0.3%"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "11:30",
-        "Currency": "USD",
-        "Impact": "Low",
-        "Event": "Gasoline Inventories",
-        "Actual": "",
-        "Forecast": "1.100M",
-        "Previous": "4.808M"
     },
     {
         "Date": "Monday, December 29, 2025",
@@ -185,7 +85,7 @@
         "Currency": "USD",
         "Impact": "Low",
         "Event": "Natural Gas Storage",
-        "Actual": "",
+        "Actual": "-166B",
         "Forecast": "-169B",
         "Previous": "-167B"
     }
