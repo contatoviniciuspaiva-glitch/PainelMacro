@@ -5,7 +5,8 @@ import {
     Search, ChevronDown, TrendingUp, Plus, X, RefreshCw, Star, StarOff,
     MousePointer2, Minus, PenLine, Type, Ruler, Target, Circle, Square,
     Triangle, ArrowUpRight, Trash2, RotateCcw, Settings, Maximize2,
-    Calendar, Clock, Eye, EyeOff, Download, Layers, BarChart2, LineChart
+    Calendar, Clock, Eye, EyeOff, Download, Layers, BarChart2, LineChart,
+    Palette
 } from 'lucide-react';
 import { fetchIndicatorData, fetchAllIndicatorsMetadata, fetchRecessions, getRecessionClusters } from '../../../services/api';
 import { MacroIndicator } from '../../../config/indicators';
@@ -23,16 +24,22 @@ interface ActiveIndicator {
     data: any[];
 }
 
+interface ChartSettings {
+    bgColor: string;
+    gridColor: string;
+    textColor: string;
+    lineColor: string;
+    showGrid: boolean;
+    showWatermark: boolean;
+}
+
 const TIMEFRAMES = [
-    { label: '1D', days: 1 },
-    { label: '5D', days: 5 },
-    { label: '1M', days: 30 },
-    { label: '3M', days: 90 },
-    { label: '6M', days: 180 },
     { label: 'YTD', days: 0 },
-    { label: '1A', days: 365 },
-    { label: '5A', days: 1825 },
-    { label: 'Todos', days: -1 },
+    { label: '1 ano', days: 365 },
+    { label: '3 anos', days: 1095 },
+    { label: '5 anos', days: 1825 },
+    { label: '10 anos', days: 3650 },
+    { label: 'Max', days: -1 },
 ];
 
 const DRAWING_TOOLS = [
@@ -48,6 +55,11 @@ const DRAWING_TOOLS = [
     { id: 'triangle', icon: Triangle, label: 'Triângulo' },
     { id: 'text', icon: Type, label: 'Texto' },
     { id: 'arrow', icon: ArrowUpRight, label: 'Seta' },
+];
+
+const LINE_COLORS = [
+    '#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6',
+    '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#6366f1'
 ];
 
 const COMPARE_COLORS = ['#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#3b82f6'];
@@ -66,6 +78,171 @@ const hexToRgba = (hex: string, alpha: number) => {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
+const DEFAULT_SETTINGS: ChartSettings = {
+    bgColor: '#09090b',
+    gridColor: '#18181b',
+    textColor: '#71717a',
+    lineColor: '#10b981',
+    showGrid: true,
+    showWatermark: true
+};
+
+// ============================================================================
+// CONTEXT MENU COMPONENT
+// ============================================================================
+
+interface ContextMenuProps {
+    x: number;
+    y: number;
+    settings: ChartSettings;
+    onClose: () => void;
+    onSettingsChange: (settings: ChartSettings) => void;
+}
+
+const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, settings, onClose, onSettingsChange }) => {
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+                onClose();
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [onClose]);
+
+    return (
+        <div
+            ref={menuRef}
+            className="fixed z-[100] bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl py-2 w-[280px] text-xs"
+            style={{ left: Math.min(x, window.innerWidth - 300), top: Math.min(y, window.innerHeight - 400) }}
+        >
+            <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold border-b border-zinc-800">
+                Estilos Básicos do Gráfico
+            </div>
+
+            {/* Background */}
+            <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-zinc-300">Fundo</span>
+                <div className="flex items-center gap-2">
+                    <select
+                        className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300"
+                        value="solid"
+                    >
+                        <option value="solid">Sólido</option>
+                    </select>
+                    <input
+                        type="color"
+                        value={settings.bgColor}
+                        onChange={(e) => onSettingsChange({ ...settings, bgColor: e.target.value })}
+                        className="w-6 h-6 rounded cursor-pointer"
+                    />
+                </div>
+            </div>
+
+            {/* Grid Lines */}
+            <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-zinc-300">Linhas de grade</span>
+                <select
+                    className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300"
+                    value={settings.showGrid ? 'show' : 'none'}
+                    onChange={(e) => onSettingsChange({ ...settings, showGrid: e.target.value === 'show' })}
+                >
+                    <option value="show">Tracejada</option>
+                    <option value="none">Nenhum</option>
+                </select>
+            </div>
+
+            {/* Crosshair */}
+            <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-zinc-300">Mira</span>
+                <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 bg-zinc-700 rounded" />
+                    <div className="w-8 h-0.5 bg-zinc-400" />
+                </div>
+            </div>
+
+            {/* Watermark */}
+            <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-zinc-300">Marca d'água</span>
+                <select
+                    className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300"
+                    value={settings.showWatermark ? 'show' : 'none'}
+                    onChange={(e) => onSettingsChange({ ...settings, showWatermark: e.target.value === 'show' })}
+                >
+                    <option value="show">Cotação</option>
+                    <option value="none">Nenhum</option>
+                </select>
+            </div>
+
+            <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold border-t border-b border-zinc-800 mt-2">
+                Cor da Linha do Gráfico
+            </div>
+
+            {/* Line Color */}
+            <div className="px-3 py-3 flex flex-wrap gap-2">
+                {LINE_COLORS.map(color => (
+                    <button
+                        key={color}
+                        onClick={() => onSettingsChange({ ...settings, lineColor: color })}
+                        className={`w-7 h-7 rounded-full border-2 transition-all ${settings.lineColor === color ? 'border-white scale-110' : 'border-transparent hover:border-zinc-500'
+                            }`}
+                        style={{ backgroundColor: color }}
+                    />
+                ))}
+            </div>
+
+            <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold border-t border-zinc-800">
+                Escalas
+            </div>
+
+            {/* Text Color */}
+            <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-zinc-300">Texto</span>
+                <div className="flex items-center gap-2">
+                    <input
+                        type="color"
+                        value={settings.textColor}
+                        onChange={(e) => onSettingsChange({ ...settings, textColor: e.target.value })}
+                        className="w-6 h-6 rounded cursor-pointer"
+                    />
+                    <select className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300">
+                        <option>12</option>
+                        <option>14</option>
+                    </select>
+                </div>
+            </div>
+
+            {/* Grid Color */}
+            <div className="px-3 py-2 flex items-center justify-between">
+                <span className="text-zinc-300">Linhas</span>
+                <input
+                    type="color"
+                    value={settings.gridColor}
+                    onChange={(e) => onSettingsChange({ ...settings, gridColor: e.target.value })}
+                    className="w-6 h-6 rounded cursor-pointer"
+                />
+            </div>
+
+            <div className="border-t border-zinc-800 mt-2 pt-2 px-3 flex justify-end gap-2">
+                <button
+                    onClick={onClose}
+                    className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-xs font-medium transition-colors"
+                >
+                    Fechar
+                </button>
+                <button
+                    onClick={() => onSettingsChange(DEFAULT_SETTINGS)}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-medium transition-colors"
+                >
+                    Restaurar
+                </button>
+            </div>
+        </div>
+    );
+};
+
 // ============================================================================
 // MAIN COMPONENT
 // ============================================================================
@@ -77,6 +254,7 @@ interface TerminalProProps {
 
 export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicator }) => {
     const chartRef = useRef<ReactECharts>(null);
+    const chartContainerRef = useRef<HTMLDivElement>(null);
 
     // Data States
     const [mainData, setMainData] = useState<any[]>([]);
@@ -89,15 +267,21 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     const [recessionClusters, setRecessionClusters] = useState<any[]>([]);
     const [showRecessions, setShowRecessions] = useState(false);
 
+    // Chart Settings
+    const [chartSettings, setChartSettings] = useState<ChartSettings>(DEFAULT_SETTINGS);
+
     // UI States
     const [loading, setLoading] = useState(false);
     const [selectedTool, setSelectedTool] = useState('cursor');
-    const [selectedTimeframe, setSelectedTimeframe] = useState('Todos');
+    const [selectedTimeframe, setSelectedTimeframe] = useState('Max');
     const [chartType, setChartType] = useState<'line' | 'area' | 'bar'>('line');
     const [showSearchModal, setShowSearchModal] = useState(false);
     const [searchMode, setSearchMode] = useState<'main' | 'compare'>('main');
     const [showWatchlist, setShowWatchlist] = useState(true);
     const [zoomRange, setZoomRange] = useState({ start: 0, end: 100 });
+
+    // Context Menu
+    const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
     // Favorites/Watchlist
     const [favorites, setFavorites] = useState<number[]>([433, 4189, 28763, 22099]);
@@ -133,9 +317,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 .sort((a: any, b: any) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
             setMainData(formattedData);
-
-            // Calculate default zoom based on timeframe
-            applyTimeframe('Todos', formattedData);
+            applyTimeframe('Max', formattedData);
         } catch (e) {
             console.error(e);
         } finally {
@@ -154,11 +336,9 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         const tfConfig = TIMEFRAMES.find(t => t.label === tf);
         if (tfConfig) {
             if (tfConfig.days === -1) {
-                // Todos
                 setZoomRange({ start: 0, end: 100 });
                 return;
             } else if (tfConfig.days === 0) {
-                // YTD
                 startDate = new Date(now.getFullYear(), 0, 1);
             } else {
                 startDate = new Date(lastDate);
@@ -210,6 +390,12 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         }
     };
 
+    // Right-click handler
+    const handleContextMenu = (e: React.MouseEvent) => {
+        e.preventDefault();
+        setContextMenu({ x: e.clientX, y: e.clientY });
+    };
+
     // Init
     useEffect(() => {
         const target = initialIndicator || {
@@ -231,7 +417,6 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         if (mainData.length === 0) return {};
 
         const series: any[] = [];
-        const mainColor = '#2962ff'; // TradingView blue
 
         // Main Series
         const mainSeriesData = mainData.map(d => [d.time, d.value]);
@@ -241,7 +426,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 name: selectedIndicator?.label || 'Principal',
                 type: 'bar',
                 data: mainSeriesData,
-                itemStyle: { color: mainColor },
+                itemStyle: { color: chartSettings.lineColor },
                 barWidth: '60%'
             });
         } else {
@@ -249,16 +434,17 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 name: selectedIndicator?.label || 'Principal',
                 type: 'line',
                 data: mainSeriesData,
-                lineStyle: { color: mainColor, width: 2 },
-                itemStyle: { color: mainColor },
+                lineStyle: { color: chartSettings.lineColor, width: 2 },
+                itemStyle: { color: chartSettings.lineColor },
                 showSymbol: false,
+                smooth: false,
                 areaStyle: chartType === 'area' ? {
                     color: {
                         type: 'linear',
                         x: 0, y: 0, x2: 0, y2: 1,
                         colorStops: [
-                            { offset: 0, color: hexToRgba(mainColor, 0.3) },
-                            { offset: 1, color: hexToRgba(mainColor, 0) }
+                            { offset: 0, color: hexToRgba(chartSettings.lineColor, 0.4) },
+                            { offset: 1, color: hexToRgba(chartSettings.lineColor, 0) }
                         ]
                     }
                 } : undefined
@@ -288,34 +474,35 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         }
 
         return {
-            backgroundColor: '#131722',
+            backgroundColor: chartSettings.bgColor,
             animation: false,
             tooltip: {
                 trigger: 'axis',
                 show: true,
                 confine: true,
-                backgroundColor: 'rgba(19, 23, 34, 0.95)',
-                borderColor: '#363c4e',
+                backgroundColor: 'rgba(24, 24, 27, 0.95)',
+                borderColor: '#3f3f46',
                 borderWidth: 1,
-                padding: [10, 14],
-                textStyle: { color: '#d1d4dc', fontSize: 12, fontFamily: 'system-ui' },
+                padding: [12, 16],
+                textStyle: { color: '#e4e4e7', fontSize: 12, fontFamily: 'Inter, system-ui' },
                 axisPointer: {
                     type: 'cross',
-                    lineStyle: { color: '#758696', type: 'dashed' },
-                    crossStyle: { color: '#758696' },
-                    label: { backgroundColor: '#363c4e' }
+                    lineStyle: { color: '#52525b', type: 'dashed' },
+                    crossStyle: { color: '#52525b' },
+                    label: { backgroundColor: '#27272a', color: '#e4e4e7', fontSize: 11 }
                 },
                 formatter: (params: any) => {
                     if (!params || params.length === 0) return '';
                     const date = new Date(params[0].value[0]);
-                    const formattedDate = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
-                    let html = `<div style="font-family: system-ui;"><div style="color: #787b86; font-size: 11px; margin-bottom: 6px;">${formattedDate}</div>`;
+                    const formattedDate = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+                    let html = `<div style="font-family: Inter, system-ui;">
+                        <div style="color: #a1a1aa; font-size: 11px; margin-bottom: 8px; font-weight: 500;">${formattedDate}</div>`;
                     params.forEach((p: any) => {
                         const val = p.value[1];
-                        html += `<div style="display: flex; align-items: center; gap: 8px; margin: 4px 0;">
-                            <span style="display:inline-block;width:10px;height:3px;background:${p.color};border-radius:1px;"></span>
-                            <span style="color: #787b86;">${p.seriesName}:</span>
-                            <span style="font-weight: 700; color: #d1d4dc;">${val?.toFixed(2) || '--'}</span>
+                        html += `<div style="display: flex; align-items: center; gap: 10px; margin: 6px 0;">
+                            <span style="display:inline-block;width:12px;height:4px;background:${p.color};border-radius:2px;"></span>
+                            <span style="color: #a1a1aa; min-width: 100px;">${p.seriesName}:</span>
+                            <span style="font-weight: 700; color: #ffffff; font-size: 14px;">${val?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '--'}</span>
                         </div>`;
                     });
                     html += '</div>';
@@ -324,20 +511,20 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             },
             legend: { show: false },
             grid: {
-                left: 0,
+                left: 60,
                 right: 80,
                 top: 80,
-                bottom: 60,
-                containLabel: true
+                bottom: 80,
+                containLabel: false
             },
             xAxis: {
                 type: 'time',
-                axisLine: { lineStyle: { color: '#363c4e' } },
+                axisLine: { lineStyle: { color: '#27272a' } },
                 axisTick: { show: false },
                 axisLabel: {
-                    color: '#787b86',
+                    color: chartSettings.textColor,
                     fontSize: 11,
-                    fontFamily: 'system-ui',
+                    fontFamily: 'Inter, system-ui',
                     formatter: (value: number) => {
                         const d = new Date(value);
                         return d.getFullYear().toString();
@@ -352,50 +539,67 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     axisLine: { show: false },
                     axisTick: { show: false },
                     axisLabel: {
-                        color: '#787b86',
+                        color: chartSettings.textColor,
                         fontSize: 11,
-                        fontFamily: 'system-ui',
-                        formatter: (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+                        fontFamily: 'Inter, system-ui',
+                        formatter: (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
                     },
-                    splitLine: { lineStyle: { color: '#1e222d', type: 'solid' } }
+                    splitLine: {
+                        show: chartSettings.showGrid,
+                        lineStyle: { color: chartSettings.gridColor, type: 'dashed' }
+                    },
+                    scale: true
                 },
                 {
                     type: 'value',
                     position: 'left',
                     axisLine: { show: false },
                     axisTick: { show: false },
-                    axisLabel: { show: activeIndicators.length > 0, color: '#787b86', fontSize: 11 },
-                    splitLine: { show: false }
+                    axisLabel: { show: activeIndicators.length > 0, color: chartSettings.textColor, fontSize: 11 },
+                    splitLine: { show: false },
+                    scale: true
                 }
             ],
             dataZoom: [
                 {
                     type: 'inside',
+                    xAxisIndex: 0,
                     start: zoomRange.start,
                     end: zoomRange.end,
-                    minValueSpan: 30 * 24 * 3600 * 1000
+                    minValueSpan: 30 * 24 * 3600 * 1000,
+                    zoomOnMouseWheel: true,
+                    moveOnMouseMove: true,
+                    moveOnMouseWheel: false
+                },
+                {
+                    type: 'inside',
+                    yAxisIndex: 0,
+                    zoomOnMouseWheel: false,
+                    moveOnMouseMove: false
                 },
                 {
                     type: 'slider',
+                    xAxisIndex: 0,
                     show: true,
-                    height: 24,
-                    bottom: 0,
+                    height: 30,
+                    bottom: 10,
                     start: zoomRange.start,
                     end: zoomRange.end,
-                    backgroundColor: '#131722',
-                    fillerColor: 'rgba(41, 98, 255, 0.1)',
-                    borderColor: '#363c4e',
-                    handleStyle: { color: '#2962ff', borderColor: '#2962ff' },
-                    textStyle: { color: '#787b86', fontSize: 10 },
+                    backgroundColor: '#0c0c0e',
+                    fillerColor: 'rgba(16, 185, 129, 0.15)',
+                    borderColor: '#27272a',
+                    handleStyle: { color: '#10b981', borderColor: '#10b981' },
+                    textStyle: { color: '#71717a', fontSize: 10 },
                     dataBackground: {
-                        lineStyle: { color: '#363c4e' },
-                        areaStyle: { color: '#1e222d' }
-                    }
+                        lineStyle: { color: '#27272a' },
+                        areaStyle: { color: '#18181b' }
+                    },
+                    brushSelect: false
                 }
             ],
             series
         };
-    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange]);
+    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings]);
 
     const lastValue = mainData.length > 0 ? mainData[mainData.length - 1].value : null;
     const firstValue = mainData.length > 0 ? mainData[0].value : null;
@@ -406,7 +610,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     // ========================================================================
 
     return (
-        <div className="flex h-full w-full bg-[#131722] text-[#d1d4dc] font-sans overflow-hidden">
+        <div className="flex h-full w-full bg-[#09090b] text-zinc-300 font-sans overflow-hidden">
             {/* Search Modal */}
             <AssetSearchModal
                 isOpen={showSearchModal}
@@ -418,18 +622,29 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 mode={searchMode}
             />
 
+            {/* Context Menu */}
+            {contextMenu && (
+                <ContextMenu
+                    x={contextMenu.x}
+                    y={contextMenu.y}
+                    settings={chartSettings}
+                    onClose={() => setContextMenu(null)}
+                    onSettingsChange={setChartSettings}
+                />
+            )}
+
             {/* ================================================================ */}
             {/* LEFT TOOLBAR - Drawing Tools */}
             {/* ================================================================ */}
-            <div className="w-[46px] bg-[#1e222d] border-r border-[#363c4e] flex flex-col items-center py-2 gap-1 shrink-0">
+            <div className="w-[46px] bg-[#0c0c0e] border-r border-zinc-800 flex flex-col items-center py-2 gap-1 shrink-0">
                 {DRAWING_TOOLS.map((tool) => (
                     <button
                         key={tool.id}
                         onClick={() => setSelectedTool(tool.id)}
                         title={tool.label}
                         className={`w-9 h-9 flex items-center justify-center rounded transition-colors ${selectedTool === tool.id
-                                ? 'bg-[#2962ff] text-white'
-                                : 'text-[#787b86] hover:text-white hover:bg-[#2a2e39]'
+                                ? 'bg-emerald-500/20 text-emerald-500'
+                                : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
                             }`}
                     >
                         <tool.icon size={18} />
@@ -438,18 +653,17 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                 <div className="flex-1" />
 
-                {/* Bottom tools */}
                 <button
                     onClick={() => { }}
                     title="Limpar desenhos"
-                    className="w-9 h-9 flex items-center justify-center rounded text-[#787b86] hover:text-white hover:bg-[#2a2e39] transition-colors"
+                    className="w-9 h-9 flex items-center justify-center rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
                 >
                     <Trash2 size={18} />
                 </button>
                 <button
                     onClick={() => { }}
                     title="Desfazer"
-                    className="w-9 h-9 flex items-center justify-center rounded text-[#787b86] hover:text-white hover:bg-[#2a2e39] transition-colors"
+                    className="w-9 h-9 flex items-center justify-center rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
                 >
                     <RotateCcw size={18} />
                 </button>
@@ -461,18 +675,18 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             <div className="flex-1 flex flex-col min-w-0">
 
                 {/* TOP BAR */}
-                <div className="h-[46px] bg-[#1e222d] border-b border-[#363c4e] flex items-center px-3 gap-3 shrink-0">
+                <div className="h-[46px] bg-[#0c0c0e] border-b border-zinc-800 flex items-center px-3 gap-3 shrink-0">
                     {/* Symbol Search */}
                     <button
                         onClick={() => { setSearchMode('main'); setShowSearchModal(true); }}
-                        className="flex items-center gap-2 bg-[#2a2e39] hover:bg-[#363c4e] px-3 py-1.5 rounded text-sm font-bold transition-colors"
+                        className="flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-3 py-1.5 rounded text-sm font-bold transition-colors"
                     >
-                        <Search size={14} className="text-[#787b86]" />
+                        <Search size={14} className="text-zinc-500" />
                         <span className="text-white">{selectedIndicator?.label?.substring(0, 20) || 'Buscar...'}</span>
-                        <ChevronDown size={14} className="text-[#787b86]" />
+                        <ChevronDown size={14} className="text-zinc-500" />
                     </button>
 
-                    <div className="h-5 w-px bg-[#363c4e]" />
+                    <div className="h-5 w-px bg-zinc-800" />
 
                     {/* Timeframe */}
                     <div className="flex items-center gap-1">
@@ -480,9 +694,9 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                             <button
                                 key={tf.label}
                                 onClick={() => applyTimeframe(tf.label)}
-                                className={`px-2 py-1 text-xs font-medium rounded transition-colors ${selectedTimeframe === tf.label
-                                        ? 'bg-[#2962ff] text-white'
-                                        : 'text-[#787b86] hover:text-white hover:bg-[#2a2e39]'
+                                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${selectedTimeframe === tf.label
+                                        ? 'bg-emerald-500/20 text-emerald-500'
+                                        : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
                                     }`}
                             >
                                 {tf.label}
@@ -490,39 +704,39 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         ))}
                     </div>
 
-                    <div className="h-5 w-px bg-[#363c4e]" />
+                    <div className="h-5 w-px bg-zinc-800" />
 
                     {/* Chart Type */}
                     <div className="flex items-center gap-1">
                         <button
                             onClick={() => setChartType('line')}
-                            className={`p-1.5 rounded transition-colors ${chartType === 'line' ? 'bg-[#2962ff] text-white' : 'text-[#787b86] hover:text-white hover:bg-[#2a2e39]'}`}
+                            className={`p-1.5 rounded transition-colors ${chartType === 'line' ? 'bg-emerald-500/20 text-emerald-500' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'}`}
                             title="Linha"
                         >
                             <LineChart size={16} />
                         </button>
                         <button
                             onClick={() => setChartType('area')}
-                            className={`p-1.5 rounded transition-colors ${chartType === 'area' ? 'bg-[#2962ff] text-white' : 'text-[#787b86] hover:text-white hover:bg-[#2a2e39]'}`}
+                            className={`p-1.5 rounded transition-colors ${chartType === 'area' ? 'bg-emerald-500/20 text-emerald-500' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'}`}
                             title="Área"
                         >
                             <TrendingUp size={16} />
                         </button>
                         <button
                             onClick={() => setChartType('bar')}
-                            className={`p-1.5 rounded transition-colors ${chartType === 'bar' ? 'bg-[#2962ff] text-white' : 'text-[#787b86] hover:text-white hover:bg-[#2a2e39]'}`}
+                            className={`p-1.5 rounded transition-colors ${chartType === 'bar' ? 'bg-emerald-500/20 text-emerald-500' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'}`}
                             title="Barras"
                         >
                             <BarChart2 size={16} />
                         </button>
                     </div>
 
-                    <div className="h-5 w-px bg-[#363c4e]" />
+                    <div className="h-5 w-px bg-zinc-800" />
 
                     {/* Compare */}
                     <button
                         onClick={() => { setSearchMode('compare'); setShowSearchModal(true); }}
-                        className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-[#787b86] hover:text-white hover:bg-[#2a2e39] rounded transition-colors"
+                        className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-zinc-500 hover:text-white hover:bg-zinc-800 rounded transition-colors"
                     >
                         <Plus size={14} /> Comparar
                     </button>
@@ -530,7 +744,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     {/* Recessions */}
                     <button
                         onClick={handleRecessionToggle}
-                        className={`flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded transition-colors ${showRecessions ? 'bg-rose-500/20 text-rose-400' : 'text-[#787b86] hover:text-white hover:bg-[#2a2e39]'
+                        className={`flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded transition-colors ${showRecessions ? 'bg-rose-500/20 text-rose-400' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
                             }`}
                     >
                         {showRecessions ? <Eye size={14} /> : <EyeOff size={14} />} Recessões
@@ -538,33 +752,45 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                     <div className="flex-1" />
 
+                    {/* Settings hint */}
+                    <span className="text-[10px] text-zinc-600 flex items-center gap-1">
+                        <Palette size={12} /> Botão direito para personalizar
+                    </span>
+
                     {/* Right controls */}
-                    <button onClick={() => setShowWatchlist(!showWatchlist)} className="p-1.5 rounded text-[#787b86] hover:text-white hover:bg-[#2a2e39] transition-colors" title="Watchlist">
+                    <button onClick={() => setShowWatchlist(!showWatchlist)} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors" title="Watchlist">
                         <Layers size={16} />
                     </button>
-                    <button onClick={onBack} className="p-1.5 rounded text-[#787b86] hover:text-white hover:bg-[#2a2e39] transition-colors" title="Voltar">
+                    <button onClick={onBack} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors" title="Voltar">
                         <X size={16} />
                     </button>
                 </div>
 
-                {/* CHART INFO OVERLAY */}
-                <div className="relative flex-1 bg-[#131722]">
+                {/* CHART AREA */}
+                <div
+                    ref={chartContainerRef}
+                    className="relative flex-1"
+                    style={{ backgroundColor: chartSettings.bgColor }}
+                    onContextMenu={handleContextMenu}
+                >
                     {/* Symbol Name Overlay */}
-                    <div className="absolute top-4 left-4 z-10 pointer-events-none">
-                        <div className="text-4xl font-bold text-[#787b86]/30 tracking-tight">
-                            {selectedIndicator?.label?.split(' ')[0] || 'ATIVO'}
+                    {chartSettings.showWatermark && (
+                        <div className="absolute top-4 left-4 z-10 pointer-events-none">
+                            <div className="text-4xl font-bold text-zinc-700/30 tracking-tight">
+                                {selectedIndicator?.label?.split(' ')[0] || 'ATIVO'}
+                            </div>
+                            <div className="text-sm text-zinc-700/30 mt-1">
+                                {selectedIndicator?.label || ''}
+                            </div>
                         </div>
-                        <div className="text-sm text-[#787b86]/30 mt-1">
-                            {selectedIndicator?.label || ''}
-                        </div>
-                    </div>
+                    )}
 
                     {/* Price Labels */}
                     {lastValue && (
                         <div className="absolute top-4 right-[90px] z-10 text-right pointer-events-none">
                             <div className="flex items-center gap-2">
                                 <span className="text-2xl font-bold text-white">{lastValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                <span className={`px-2 py-0.5 rounded text-xs font-bold ${changePercent >= 0 ? 'bg-[#26a69a]/20 text-[#26a69a]' : 'bg-[#ef5350]/20 text-[#ef5350]'}`}>
+                                <span className={`px-2 py-0.5 rounded text-xs font-bold ${changePercent >= 0 ? 'bg-emerald-500/20 text-emerald-500' : 'bg-rose-500/20 text-rose-500'}`}>
                                     {changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%
                                 </span>
                             </div>
@@ -575,10 +801,10 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     {activeIndicators.length > 0 && (
                         <div className="absolute top-16 left-4 z-10 flex flex-wrap gap-2">
                             {activeIndicators.map(ai => (
-                                <div key={ai.code} className="flex items-center gap-2 bg-[#1e222d]/90 backdrop-blur-sm px-2 py-1 rounded border border-[#363c4e]">
+                                <div key={ai.code} className="flex items-center gap-2 bg-zinc-900/90 backdrop-blur-sm px-2 py-1 rounded border border-zinc-800">
                                     <div className="w-3 h-1 rounded" style={{ backgroundColor: ai.color }} />
-                                    <span className="text-xs text-[#d1d4dc]">{ai.label}</span>
-                                    <button onClick={() => removeComparison(ai.code)} className="text-[#787b86] hover:text-white">
+                                    <span className="text-xs text-zinc-300">{ai.label}</span>
+                                    <button onClick={() => removeComparison(ai.code)} className="text-zinc-500 hover:text-white">
                                         <X size={12} />
                                     </button>
                                 </div>
@@ -588,8 +814,8 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                     {/* Chart */}
                     {loading && (
-                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#131722]/80">
-                            <RefreshCw className="animate-spin text-[#2962ff]" size={32} />
+                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#09090b]/80">
+                            <RefreshCw className="animate-spin text-emerald-500" size={32} />
                         </div>
                     )}
 
@@ -604,14 +830,14 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     )}
 
                     {/* Watermark */}
-                    <div className="absolute bottom-10 left-4 z-10 pointer-events-none opacity-60">
+                    <div className="absolute bottom-12 left-4 z-10 pointer-events-none opacity-60">
                         <Logo height={20} />
                     </div>
                 </div>
 
                 {/* BOTTOM BAR */}
-                <div className="h-[28px] bg-[#1e222d] border-t border-[#363c4e] flex items-center justify-between px-3 shrink-0">
-                    <div className="flex items-center gap-3 text-[11px] text-[#787b86]">
+                <div className="h-[28px] bg-[#0c0c0e] border-t border-zinc-800 flex items-center justify-between px-3 shrink-0">
+                    <div className="flex items-center gap-3 text-[11px] text-zinc-500">
                         <span className="flex items-center gap-1">
                             <Calendar size={12} />
                             {new Date().toLocaleDateString('pt-BR')}
@@ -621,8 +847,8 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                             {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} UTC-3
                         </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-[#787b86]">
-                        <button onClick={() => { }} className="hover:text-white transition-colors">AJUSTES</button>
+                    <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                        <span>Scroll: Zoom • Arraste horizontal: Período • Clique direito: Personalizar</span>
                     </div>
                 </div>
             </div>
@@ -631,21 +857,21 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             {/* RIGHT SIDEBAR - Watchlist */}
             {/* ================================================================ */}
             {showWatchlist && (
-                <div className="w-[220px] bg-[#1e222d] border-l border-[#363c4e] flex flex-col shrink-0">
-                    <div className="h-[46px] border-b border-[#363c4e] flex items-center justify-between px-3">
-                        <span className="text-xs font-bold text-[#d1d4dc] uppercase tracking-wider">Favoritos</span>
+                <div className="w-[220px] bg-[#0c0c0e] border-l border-zinc-800 flex flex-col shrink-0">
+                    <div className="h-[46px] border-b border-zinc-800 flex items-center justify-between px-3">
+                        <span className="text-xs font-bold text-zinc-300 uppercase tracking-wider">Favoritos</span>
                         <div className="flex items-center gap-1">
-                            <button className="p-1 rounded text-[#787b86] hover:text-white hover:bg-[#2a2e39] transition-colors">
+                            <button className="p-1 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors">
                                 <Plus size={14} />
                             </button>
-                            <button className="p-1 rounded text-[#787b86] hover:text-white hover:bg-[#2a2e39] transition-colors">
+                            <button className="p-1 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors">
                                 <Settings size={14} />
                             </button>
                         </div>
                     </div>
 
                     {/* Watchlist Header */}
-                    <div className="grid grid-cols-4 gap-1 px-3 py-2 text-[10px] text-[#787b86] uppercase border-b border-[#363c4e]">
+                    <div className="grid grid-cols-4 gap-1 px-3 py-2 text-[10px] text-zinc-600 uppercase border-b border-zinc-800">
                         <span className="col-span-2">Símbolo</span>
                         <span className="text-right">Preço</span>
                         <span className="text-right">Var%</span>
@@ -654,7 +880,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     {/* Watchlist Items */}
                     <div className="flex-1 overflow-y-auto">
                         {favoriteIndicators.length === 0 ? (
-                            <div className="p-4 text-center text-[#787b86] text-xs">
+                            <div className="p-4 text-center text-zinc-600 text-xs">
                                 Nenhum favorito adicionado
                             </div>
                         ) : (
@@ -662,14 +888,14 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                                 <button
                                     key={ind.code}
                                     onClick={() => { setSelectedIndicator(ind); loadMainData(ind); }}
-                                    className={`w-full grid grid-cols-4 gap-1 px-3 py-2 text-xs hover:bg-[#2a2e39] transition-colors ${selectedIndicator?.code === ind.code ? 'bg-[#2962ff]/10 border-l-2 border-[#2962ff]' : ''
+                                    className={`w-full grid grid-cols-4 gap-1 px-3 py-2 text-xs hover:bg-zinc-800 transition-colors ${selectedIndicator?.code === ind.code ? 'bg-emerald-500/10 border-l-2 border-emerald-500' : ''
                                         }`}
                                 >
-                                    <span className="col-span-2 text-left truncate text-[#d1d4dc] font-medium">
+                                    <span className="col-span-2 text-left truncate text-zinc-300 font-medium">
                                         {ind.label.length > 15 ? ind.label.substring(0, 15) + '...' : ind.label}
                                     </span>
-                                    <span className="text-right text-[#787b86] font-mono">--</span>
-                                    <span className="text-right text-[#787b86]">--</span>
+                                    <span className="text-right text-zinc-500 font-mono">--</span>
+                                    <span className="text-right text-zinc-500">--</span>
                                 </button>
                             ))
                         )}
