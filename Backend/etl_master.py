@@ -75,6 +75,10 @@ CODIGO_RESERVAS = 3546
 CODIGO_TC_IDP_SINTETICO = 99003
 CODIGO_DIFERENCIAL_FGV = 43999  # Novo Código Sintético
 
+# --- CÂMBIO (DÓLAR) ---
+CODIGO_USD_MEDIA = 3698      # Dólar Comercial - Média Mensal
+CODIGO_USD_FECHAMENTO = 3696  # Dólar Comercial - Fim de Período
+
 
 # =============================================================================
 # 2. CALCULADORA UNIVERSAL
@@ -218,6 +222,15 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['mom'] = df['value'].pct_change(1)
         df['gap_hist'] = df['value'].diff(1)
         df['yoy'] = None; df['acum_12m'] = None
+
+    # -------------------------------------------------------------------------
+    # G. CÂMBIO (DÓLAR)
+    # -------------------------------------------------------------------------
+    elif series_code in [CODIGO_USD_MEDIA, CODIGO_USD_FECHAMENTO]:
+        # Variação mensal e 12 meses
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None
 
     else:
         df['mom'] = df['value'].pct_change(1) * 100
@@ -452,7 +465,7 @@ def refresh_analytics_scatter_annual(conn):
         INSERT INTO analytics_scatter_annual (
             ano, ibcbr_crescimento, ipca_anual, igpm_anual, 
             desemprego_media, desemprego_variacao, caged_acumulado, fiscal_pib,
-            selic_media, commodities_var, inadimplencia_pf, varejo_crescimento
+            selic_media, commodities_var, inadimplencia_pf, varejo_crescimento, usd_variacao
         )
         WITH crescimento AS (
             SELECT 
@@ -523,6 +536,27 @@ def refresh_analytics_scatter_annual(conn):
             WHERE series_code = 5793
             ORDER BY EXTRACT(YEAR FROM date), date DESC
         ),
+        -- USD Variação Anual (Média anual YoY)
+        usd_media AS (
+            SELECT 
+                EXTRACT(YEAR FROM date)::INTEGER AS ano,
+                AVG(value) AS media_anual
+            FROM economic_data
+            WHERE series_code = 3698
+            GROUP BY EXTRACT(YEAR FROM date)
+        ),
+        usd_var AS (
+            SELECT 
+                u1.ano,
+                99698 AS series_code,  -- Código virtual USD variação
+                CASE 
+                    WHEN u2.media_anual IS NOT NULL AND u2.media_anual != 0 
+                    THEN ((u1.media_anual / u2.media_anual) - 1) * 100
+                    ELSE NULL
+                END AS valor_anual
+            FROM usd_media u1
+            LEFT JOIN usd_media u2 ON u1.ano = u2.ano + 1
+        ),
         uniao AS (
             SELECT ano, series_code, valor_anual FROM crescimento_yoy WHERE valor_anual IS NOT NULL
             UNION ALL
@@ -535,6 +569,8 @@ def refresh_analytics_scatter_annual(conn):
             SELECT ano, series_code, valor_anual FROM fluxo
             UNION ALL
             SELECT ano, series_code, valor_anual FROM fiscal
+            UNION ALL
+            SELECT ano, series_code, valor_anual FROM usd_var
         )
         SELECT 
             ano,
@@ -548,7 +584,8 @@ def refresh_analytics_scatter_annual(conn):
             MAX(CASE WHEN series_code = 4189 THEN valor_anual END),
             MAX(CASE WHEN series_code = 27574 THEN valor_anual END),
             MAX(CASE WHEN series_code = 21084 THEN valor_anual END),
-            MAX(CASE WHEN series_code = 28485 THEN valor_anual END)
+            MAX(CASE WHEN series_code = 28485 THEN valor_anual END),
+            MAX(CASE WHEN series_code = 99698 THEN valor_anual END)
         FROM uniao
         GROUP BY ano
         ORDER BY ano
@@ -563,7 +600,8 @@ def refresh_analytics_scatter_annual(conn):
             selic_media = EXCLUDED.selic_media,
             commodities_var = EXCLUDED.commodities_var,
             inadimplencia_pf = EXCLUDED.inadimplencia_pf,
-            varejo_crescimento = EXCLUDED.varejo_crescimento;
+            varejo_crescimento = EXCLUDED.varejo_crescimento,
+            usd_variacao = EXCLUDED.usd_variacao;
         """
         cur.execute(sql)
         conn.commit()

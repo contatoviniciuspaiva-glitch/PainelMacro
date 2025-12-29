@@ -425,6 +425,7 @@ export const SCATTER_ANNUAL_INDICATORS: ScatterAnnualIndicator[] = [
     { column: 'commodities_var', label: 'IC-Br Commodities Var.', unit: '%' },
     { column: 'inadimplencia_pf', label: 'Inadimplência PF', unit: '%' },
     { column: 'varejo_crescimento', label: 'Varejo Crescimento', unit: '%' },
+    { column: 'usd_variacao', label: 'Dólar Variação Anual', unit: '%' },
 ];
 
 export const fetchScatterAnnualData = async (xColumn: string, yColumn: string): Promise<ScatterDataPoint[]> => {
