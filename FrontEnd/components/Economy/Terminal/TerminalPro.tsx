@@ -286,6 +286,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
     // Favorites/Watchlist
     const [favorites, setFavorites] = useState<number[]>([433, 4189, 28763, 22099]);
+    const [favoritesData, setFavoritesData] = useState<Record<number, { value: number; yoy: number | null; acum_12m: number | null }>>({});
     const favoriteIndicators = useMemo(() => indicatorsList.filter(i => favorites.includes(i.code)), [indicatorsList, favorites]);
 
     // ========================================================================
@@ -358,10 +359,26 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         setLoading(true);
         try {
             const rawData = await fetchIndicatorData(indicator.code, 'mensal');
+
+            // Format data with all fields (value, yoy, mom, acum_12m)
             const formattedData = rawData
-                .map((d: any) => ({ time: d.date, value: parseFloat(d.value) }))
+                .map((d: any) => ({
+                    time: d.date,
+                    value: parseFloat(d.value),
+                    yoy: d.yoy,
+                    mom: d.mom,
+                    acum_12m: d.acum_12m
+                }))
                 .filter((d: any) => !isNaN(d.value))
                 .sort((a: any, b: any) => new Date(a.time).getTime() - new Date(b.time).getTime());
+
+            // Check if indicator supports current viewMode
+            if (viewMode !== 'value') {
+                const supportsViewMode = formattedData.some((d: any) => d[viewMode] !== undefined && d[viewMode] !== null);
+                if (!supportsViewMode) {
+                    alert(`⚠️ O indicador "${indicator.label}" não suporta a visualização "${viewMode === 'mom' ? 'MoM %' : viewMode === 'yoy' ? 'YoY %' : 'Acum. 12M'}" do indicador principal.\n\nO indicador será adicionado com valores absolutos.`);
+                }
+            }
 
             const color = COMPARE_COLORS[activeIndicators.length % COMPARE_COLORS.length];
             setActiveIndicators(prev => [...prev, { code: indicator.code, label: indicator.label, color, data: formattedData }]);
@@ -410,6 +427,32 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         fetchAllIndicatorsMetadata().then(list => { if (list.length) setIndicatorsList(list); });
     }, []);
 
+    // Load favorites data
+    useEffect(() => {
+        const loadFavoritesData = async () => {
+            const dataMap: Record<number, { value: number; yoy: number | null; acum_12m: number | null }> = {};
+            for (const code of favorites) {
+                try {
+                    const rawData = await fetchIndicatorData(code.toString(), 'mensal');
+                    if (rawData && rawData.length > 0) {
+                        const lastPoint = rawData[rawData.length - 1];
+                        dataMap[code] = {
+                            value: Number(lastPoint.value) || 0,
+                            yoy: lastPoint.yoy != null ? Number(lastPoint.yoy) : null,
+                            acum_12m: lastPoint.acum_12m != null ? Number(lastPoint.acum_12m) : null
+                        };
+                    }
+                } catch (e) {
+                    console.error(`Error loading favorite ${code}:`, e);
+                }
+            }
+            setFavoritesData(dataMap);
+        };
+        if (favorites.length > 0) {
+            loadFavoritesData();
+        }
+    }, [favorites]);
+
     // ========================================================================
     // ECHARTS OPTIONS
     // ========================================================================
@@ -454,12 +497,19 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             });
         }
 
-        // Comparison Series
+        // Comparison Series - use viewMode when available
         activeIndicators.forEach(ai => {
+            const comparisonData = ai.data
+                .filter((d: any) => {
+                    if (viewMode === 'value') return d.value !== undefined;
+                    return d[viewMode] !== undefined && d[viewMode] !== null;
+                })
+                .map((d: any) => [d.time, viewMode === 'value' ? d.value : (d[viewMode] ?? d.value)]);
+
             series.push({
                 name: ai.label,
                 type: 'line',
-                data: ai.data.map(d => [d.time, d.value]),
+                data: comparisonData.length > 0 ? comparisonData : ai.data.map((d: any) => [d.time, d.value]),
                 lineStyle: { color: ai.color, width: 2 },
                 itemStyle: { color: ai.color },
                 showSymbol: false,
@@ -682,40 +732,30 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             {/* ================================================================ */}
             <div className="flex-1 flex flex-col min-w-0">
 
-                {/* TOP BAR */}
-                <div className="h-[46px] bg-[#0c0c0e] border-b border-zinc-800 flex items-center px-3 gap-3 shrink-0">
+                {/* TOP BAR - Redesigned per user mockup */}
+                <div className="h-[42px] bg-[#0c0c0e] border-b border-zinc-800 flex items-center px-3 gap-2 shrink-0">
                     {/* Symbol Search */}
                     <button
                         onClick={() => { setSearchMode('main'); setShowSearchModal(true); }}
                         className="flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-3 py-1.5 rounded text-sm font-bold transition-colors"
                     >
                         <Search size={14} className="text-zinc-500" />
-                        <span className="text-white">{selectedIndicator?.label?.substring(0, 20) || 'Buscar...'}</span>
+                        <span className="text-white">{selectedIndicator?.label?.substring(0, 15) || 'Buscar...'}</span>
                         <ChevronDown size={14} className="text-zinc-500" />
+                    </button>
+
+                    {/* Compare - Now next to symbol */}
+                    <button
+                        onClick={() => { setSearchMode('compare'); setShowSearchModal(true); }}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 rounded border border-zinc-800 transition-colors"
+                    >
+                        <Plus size={14} /> Comparar
                     </button>
 
                     <div className="h-5 w-px bg-zinc-800" />
 
-                    {/* Timeframe */}
-                    <div className="flex items-center gap-1">
-                        {TIMEFRAMES.map(tf => (
-                            <button
-                                key={tf.label}
-                                onClick={() => applyTimeframe(tf.label)}
-                                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${selectedTimeframe === tf.label
-                                    ? 'bg-emerald-500/20 text-emerald-500'
-                                    : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
-                                    }`}
-                            >
-                                {tf.label}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="h-5 w-px bg-zinc-800" />
-
-                    {/* Chart Type */}
-                    <div className="flex items-center gap-1">
+                    {/* Chart Type Icons */}
+                    <div className="flex items-center gap-0.5">
                         <button
                             onClick={() => setChartType('line')}
                             className={`p-1.5 rounded transition-colors ${chartType === 'line' ? 'bg-emerald-500/20 text-emerald-500' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'}`}
@@ -764,35 +804,21 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                     <div className="h-5 w-px bg-zinc-800" />
 
-                    {/* Compare */}
-                    <button
-                        onClick={() => { setSearchMode('compare'); setShowSearchModal(true); }}
-                        className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-zinc-500 hover:text-white hover:bg-zinc-800 rounded transition-colors"
-                    >
-                        <Plus size={14} /> Comparar
-                    </button>
-
-                    {/* Recessions */}
+                    {/* Recessions Toggle */}
                     <button
                         onClick={handleRecessionToggle}
-                        className={`flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded transition-colors ${showRecessions ? 'bg-rose-500/20 text-rose-400' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
-                            }`}
+                        className={`flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded transition-colors ${showRecessions ? 'bg-rose-500/20 text-rose-400' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'}`}
                     >
                         {showRecessions ? <Eye size={14} /> : <EyeOff size={14} />} Recessões
                     </button>
 
                     <div className="flex-1" />
 
-                    {/* Settings hint */}
-                    <span className="text-[10px] text-zinc-600 flex items-center gap-1">
-                        <Palette size={12} /> Botão direito para personalizar
-                    </span>
-
-                    {/* Right controls */}
+                    {/* Right controls - simplified */}
                     <button onClick={() => setShowWatchlist(!showWatchlist)} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors" title="Watchlist">
                         <Layers size={16} />
                     </button>
-                    <button onClick={onBack} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors" title="Voltar">
+                    <button onClick={onBack} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors" title="Fechar">
                         <X size={16} />
                     </button>
                 </div>
@@ -864,26 +890,40 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         />
                     )}
 
-                    {/* Watermark */}
-                    <div className="absolute bottom-12 left-4 z-10 pointer-events-none opacity-60">
-                        <Logo height={20} />
+                    {/* Watermark Logo - positioned in chart area */}
+                    <div className="absolute bottom-3 left-3 z-10 pointer-events-none opacity-70">
+                        <Logo height={18} />
                     </div>
                 </div>
 
-                {/* BOTTOM BAR */}
-                <div className="h-[28px] bg-[#0c0c0e] border-t border-zinc-800 flex items-center justify-between px-3 shrink-0">
-                    <div className="flex items-center gap-3 text-[11px] text-zinc-500">
+                {/* BOTTOM BAR - Timeframes left, Date/Time right */}
+                <div className="h-[32px] bg-[#0c0c0e] border-t border-zinc-800 flex items-center justify-between px-3 shrink-0">
+                    {/* Timeframes on left */}
+                    <div className="flex items-center gap-1">
+                        {TIMEFRAMES.map(tf => (
+                            <button
+                                key={tf.label}
+                                onClick={() => applyTimeframe(tf.label)}
+                                className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors ${selectedTimeframe === tf.label
+                                    ? 'bg-emerald-500/20 text-emerald-500'
+                                    : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                                    }`}
+                            >
+                                {tf.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Date/Time on right */}
+                    <div className="flex items-center gap-3 text-[10px] text-zinc-500">
                         <span className="flex items-center gap-1">
-                            <Calendar size={12} />
+                            <Calendar size={11} />
                             {new Date().toLocaleDateString('pt-BR')}
                         </span>
                         <span className="flex items-center gap-1">
-                            <Clock size={12} />
+                            <Clock size={11} />
                             {new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} UTC-3
                         </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                        <span>Scroll: Zoom • Arraste horizontal: Período • Clique direito: Personalizar</span>
                     </div>
                 </div>
             </div>
@@ -892,47 +932,54 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             {/* RIGHT SIDEBAR - Watchlist */}
             {/* ================================================================ */}
             {showWatchlist && (
-                <div className="w-[220px] bg-[#0c0c0e] border-l border-zinc-800 flex flex-col shrink-0">
-                    <div className="h-[46px] border-b border-zinc-800 flex items-center justify-between px-3">
+                <div className="w-[260px] bg-[#0c0c0e] border-l border-zinc-800 flex flex-col shrink-0">
+                    <div className="h-[42px] border-b border-zinc-800 flex items-center justify-between px-3">
                         <span className="text-xs font-bold text-zinc-300 uppercase tracking-wider">Favoritos</span>
                         <div className="flex items-center gap-1">
                             <button className="p-1 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors">
                                 <Plus size={14} />
                             </button>
-                            <button className="p-1 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors">
-                                <Settings size={14} />
-                            </button>
                         </div>
                     </div>
 
-                    {/* Watchlist Header */}
-                    <div className="grid grid-cols-4 gap-1 px-3 py-2 text-[10px] text-zinc-600 uppercase border-b border-zinc-800">
+                    {/* Watchlist Header - Updated columns */}
+                    <div className="grid grid-cols-5 gap-1 px-2 py-1.5 text-[9px] text-zinc-600 uppercase border-b border-zinc-800">
                         <span className="col-span-2">Símbolo</span>
                         <span className="text-right">Preço</span>
-                        <span className="text-right">Var%</span>
+                        <span className="text-right">YoY</span>
+                        <span className="text-right">12M</span>
                     </div>
 
-                    {/* Watchlist Items */}
+                    {/* Watchlist Items - With real data */}
                     <div className="flex-1 overflow-y-auto">
                         {favoriteIndicators.length === 0 ? (
                             <div className="p-4 text-center text-zinc-600 text-xs">
                                 Nenhum favorito adicionado
                             </div>
                         ) : (
-                            favoriteIndicators.map(ind => (
-                                <button
-                                    key={ind.code}
-                                    onClick={() => { setSelectedIndicator(ind); loadMainData(ind); }}
-                                    className={`w-full grid grid-cols-4 gap-1 px-3 py-2 text-xs hover:bg-zinc-800 transition-colors ${selectedIndicator?.code === ind.code ? 'bg-emerald-500/10 border-l-2 border-emerald-500' : ''
-                                        }`}
-                                >
-                                    <span className="col-span-2 text-left truncate text-zinc-300 font-medium">
-                                        {ind.label.length > 15 ? ind.label.substring(0, 15) + '...' : ind.label}
-                                    </span>
-                                    <span className="text-right text-zinc-500 font-mono">--</span>
-                                    <span className="text-right text-zinc-500">--</span>
-                                </button>
-                            ))
+                            favoriteIndicators.map(ind => {
+                                const data = favoritesData[ind.code];
+                                return (
+                                    <button
+                                        key={ind.code}
+                                        onClick={() => { setSelectedIndicator(ind); loadMainData(ind); setViewMode('value'); }}
+                                        className={`w-full grid grid-cols-5 gap-1 px-2 py-2 text-[10px] hover:bg-zinc-800/50 transition-colors ${selectedIndicator?.code === ind.code ? 'bg-emerald-500/10 border-l-2 border-emerald-500' : ''}`}
+                                    >
+                                        <span className="col-span-2 text-left truncate text-zinc-300 font-medium">
+                                            {ind.label.length > 12 ? ind.label.substring(0, 12) + '...' : ind.label}
+                                        </span>
+                                        <span className="text-right text-zinc-400 font-mono">
+                                            {data?.value !== undefined ? data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--'}
+                                        </span>
+                                        <span className={`text-right font-mono ${data?.yoy != null ? (data.yoy >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
+                                            {data?.yoy != null ? `${data.yoy >= 0 ? '+' : ''}${data.yoy.toFixed(1)}%` : '--'}
+                                        </span>
+                                        <span className={`text-right font-mono ${data?.acum_12m != null ? (data.acum_12m >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
+                                            {data?.acum_12m != null ? `${data.acum_12m >= 0 ? '+' : ''}${data.acum_12m.toFixed(1)}%` : '--'}
+                                        </span>
+                                    </button>
+                                );
+                            })
                         )}
                     </div>
                 </div>
