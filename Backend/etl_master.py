@@ -110,7 +110,7 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
     # -------------------------------------------------------------------------
     # B. INFLAÇÃO
     # -------------------------------------------------------------------------
-    elif series_code in CODIGOS_INFLACAO_COMPLETA:
+    elif (series_code in CODIGOS_INFLACAO_COMPLETA) or (series_code in CODIGOS_NUCLEOS_BRUTOS):
         df['mom'] = df['value']
         df['fator'] = (df['value'] / 100) + 1
         
@@ -121,6 +121,10 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['saar_3m'] = (np.power(1 + (df['acum_3m']/100), 4) - 1) * 100
         
         df['acum_6m'] = (df['fator'].rolling(6).apply(np.prod, raw=True) - 1) * 100
+        
+        # Mapeamento para nomes esperados no banco
+        df['three_month_annualized'] = df['saar_3m']
+        df['six_month_annualized'] = (np.power(1 + (df['acum_6m']/100), 2) - 1) * 100
         df.drop(columns=['fator'], inplace=True)
 
     elif series_code == CODIGO_DIFUSAO:
@@ -137,7 +141,7 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
     elif series_code == CODIGO_META:
         df['mom'] = df['value']; df['yoy'] = None
 
-    elif series_code in CODIGOS_GRUPOS_IPCA or series_code in CODIGOS_NUCLEOS_BRUTOS:
+    elif series_code in CODIGOS_GRUPOS_IPCA:
         df['mom'] = df['value']; df['yoy'] = None; df['acum_12m'] = None
 
     # -------------------------------------------------------------------------
@@ -220,6 +224,56 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None
             
+    # --- CÁLCULO DE RITMO ANUALIZADO (3M / 6M) ---
+    # Inicializa colunas se não existirem
+    if 'three_month_annualized' not in df.columns: df['three_month_annualized'] = None
+    if 'six_month_annualized' not in df.columns: df['six_month_annualized'] = None
+
+    # GRUPO A: INFLAÇÃO e JUROS (Produtório Geométrico)
+    # IDs: IPCA e seus grupos (13522, 1084xxx), IBC-Br (24363), etc.
+    # EXCLUIR 13522 (IPCA 12m) pois já é anualizado/acumulado e não taxa mensal
+    if ((series_code in CODIGOS_INFLACAO_COMPLETA and series_code != 13522) or \
+       (series_code in CODIGOS_NUCLEOS_BRUTOS) or \
+       (series_code in CODIGOS_GRUPOS_IPCA) or \
+       (series_code == 24363)): # IBC-Br Sem Ajuste (exemplo)
+       
+        # Transforma taxa percent para fator (ex: 0.5% -> 1.005)
+        # Assumindo que 'value' é taxa mensal em %. Se já foi convertido, ajuste.
+        # Nos blocos acima, 'value' geralmente é mantido em % ou já tratado.
+        # Para segurança, recalculamos o fator base:
+        
+        # IBC-Br (24363) e outros podem ser índices. Se for índice, calculamos a variação mensal primeiro.
+        
+        # Caso 1: Se series_code for Índice (IBC-Br, etc), precisamos da variação mensal (mom)
+        series_tipo_indice = (series_code == 24363)
+        
+        col_para_calculo = 'value'
+        if series_tipo_indice:
+             # Garante que temos MoM
+             if 'mom' not in df.columns or df['mom'].isnull().all():
+                 df['mom'] = df['value'].pct_change(1) * 100
+             col_para_calculo = 'mom'
+
+        # Cria série de fatores (1 + taxa/100)
+        fator = (df[col_para_calculo] / 100) + 1
+        
+        # 3M Anualizado: ((Prod_3m)^4 - 1) * 100
+        prod_3m = fator.rolling(3).apply(np.prod, raw=True)
+        df['three_month_annualized'] = (np.power(prod_3m, 4) - 1) * 100
+
+        # 6M Anualizado: ((Prod_6m)^2 - 1) * 100
+        prod_6m = fator.rolling(6).apply(np.prod, raw=True)
+        df['six_month_annualized'] = (np.power(prod_6m, 2) - 1) * 100
+
+    # GRUPO B: VOLUME / FLUXO (Média Aritmética)
+    # IDs: CAGED (28763)
+    elif (series_code == CODIGO_CAGED):
+        # 3M Anualizado: Média(3m) * 12
+        df['three_month_annualized'] = df['value'].rolling(3).mean() * 12
+        
+        # 6M Anualizado: Média(6m) * 12
+        df['six_month_annualized'] = df['value'].rolling(6).mean() * 12
+
     return df
 
 
@@ -283,16 +337,17 @@ def processar_nucleo_composto(conn):
         for _, row in df_calc.iterrows():
             q = """
                 INSERT INTO economic_data 
-                (date, series_code, value, mom, yoy, acum_12m, acum_3m, acum_6m, saar_3m)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                (date, series_code, value, mom, yoy, acum_12m, three_month_annualized, six_month_annualized)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (series_code, date) DO UPDATE SET
                 value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy,
-                acum_12m=EXCLUDED.acum_12m, acum_3m=EXCLUDED.acum_3m,
-                acum_6m=EXCLUDED.acum_6m, saar_3m=EXCLUDED.saar_3m;
+                acum_12m=EXCLUDED.acum_12m, 
+                three_month_annualized=EXCLUDED.three_month_annualized,
+                six_month_annualized=EXCLUDED.six_month_annualized;
             """
             cur.execute(q, (
                 row['date'], 43399, row['value'], row['mom'], row['yoy'], 
-                row['acum_12m'], row.get('acum_3m'), row.get('acum_6m'), row.get('saar_3m')
+                row['acum_12m'], row.get('three_month_annualized'), row.get('six_month_annualized')
             ))
         conn.commit()
         print("   ✅ Média dos Núcleos salva.")
@@ -354,14 +409,17 @@ def processar_diferencial_fgv(conn):
             for _, row in df_calc.iterrows():
                 q = """
                     INSERT INTO economic_data 
-                    (date, series_code, value, mom, yoy, acum_12m)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    (date, series_code, value, mom, yoy, acum_12m, three_month_annualized, six_month_annualized)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (series_code, date) DO UPDATE SET
-                    value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy, acum_12m=EXCLUDED.acum_12m;
+                    value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy, acum_12m=EXCLUDED.acum_12m,
+                    three_month_annualized=EXCLUDED.three_month_annualized,
+                    six_month_annualized=EXCLUDED.six_month_annualized;
                 """
                 cur.execute(q, (
                     row['date'], CODIGO_DIFERENCIAL_FGV, row['value'], 
-                    row['mom'], row['yoy'], row['acum_12m']
+                    row['mom'], row['yoy'], row['acum_12m'],
+                    row.get('three_month_annualized'), row.get('six_month_annualized')
                 ))
             
             conn.commit()

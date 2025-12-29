@@ -244,7 +244,7 @@ def get_indicadores(
 
         # --- MODO GRÁFICO ---
         query = text("""
-            SELECT date, value, mom, yoy, acum_12m, ytd, unit, display_name, category
+            SELECT date, value, mom, yoy, acum_12m, ytd, three_month_annualized, six_month_annualized, unit, display_name, category
             FROM economic_data 
             WHERE series_code = :code 
             ORDER BY date ASC

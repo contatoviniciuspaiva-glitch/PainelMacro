@@ -26,14 +26,14 @@ const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const YEARS = Array.from({ length: 30 }, (_, i) => new Date().getFullYear() - i); // Últimos 30 anos
 
-export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({ 
-    isOpen, onClose, onSave, initialConfig, availableIndicators 
+export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
+    isOpen, onClose, onSave, initialConfig, availableIndicators
 }) => {
     const [step, setStep] = useState(1);
     const [search, setSearch] = useState('');
     const [activeTab, setActiveTab] = useState<'wizard' | 'pro'>('wizard');
     const [recessionData, setRecessionData] = useState<any[]>([]);
-    
+
     // Formula Modal State
     const [isFormulaModalOpen, setIsFormulaModalOpen] = useState(false);
     const [editingFormulaSeries, setEditingFormulaSeries] = useState<Partial<SeriesConfig> | undefined>(undefined);
@@ -123,7 +123,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
     const handleSeriesChange = (realIndex: number, field: keyof SeriesConfig, value: any) => {
         setConfig(prev => {
             const newSeries = [...prev.series];
-            if(newSeries[realIndex]) {
+            if (newSeries[realIndex]) {
                 newSeries[realIndex] = { ...newSeries[realIndex], [field]: value };
             }
             return { ...prev, series: newSeries };
@@ -146,7 +146,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
             labelFontWeight: 'normal',
             visible: true
         };
-        
+
         setConfig(prev => {
             const updatedSeries = [...prev.series, newSeries];
             // Auto-assign scatter axes if undefined
@@ -179,7 +179,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
 
         setConfig(prev => {
             let updatedSeries = [...prev.series];
-            
+
             // Atualiza existente ou adiciona novo
             if (editingFormulaSeries && editingFormulaSeries.id) {
                 updatedSeries = updatedSeries.map(s => s.id === editingFormulaSeries.id ? newSeries : s);
@@ -189,7 +189,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
 
             return { ...prev, series: updatedSeries };
         });
-        
+
         setEditingFormulaSeries(undefined);
     };
 
@@ -198,8 +198,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
         setConfig(prev => {
             // 1. Verifica se a série é dependência de alguma fórmula ativa
             // Procura em todas as séries calculadas E visíveis (ou mesmo ocultas, para não quebrar cadeias)
-            const isDependency = prev.series.some(s => 
-                s.isCalculated && 
+            const isDependency = prev.series.some(s =>
+                s.isCalculated &&
                 s.id !== id && // Não verifica ela mesma
                 s.formula?.includes(id) // Verifica se o ID está na string da fórmula
             );
@@ -213,9 +213,9 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                 };
             } else {
                 // CASO NÃO: Exclusão real do Store
-                return { 
-                    ...prev, 
-                    series: prev.series.filter(s => s.id !== id) 
+                return {
+                    ...prev,
+                    series: prev.series.filter(s => s.id !== id)
                 };
             }
         });
@@ -238,15 +238,15 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
         setConfig(prev => {
             const currentStr = prev.dateRange?.[type] || new Date().toISOString().split('T')[0];
             const date = new Date(currentStr);
-            
+
             if (part === 'month') date.setMonth(parseInt(value));
             if (part === 'year') date.setFullYear(parseInt(value));
-            
+
             if (type === 'end') {
-               const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-               date.setDate(lastDay.getDate());
+                const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+                date.setDate(lastDay.getDate());
             } else {
-               date.setDate(1);
+                date.setDate(1);
             }
 
             return {
@@ -290,8 +290,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
 
     const filteredIndicators = useMemo(() => {
         if (!search) return availableIndicators.slice(0, 50);
-        return availableIndicators.filter(i => 
-            i.label.toLowerCase().includes(search.toLowerCase()) || 
+        return availableIndicators.filter(i =>
+            i.label.toLowerCase().includes(search.toLowerCase()) ||
             i.code.toString().includes(search)
         ).slice(0, 20);
     }, [availableIndicators, search]);
@@ -307,10 +307,10 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
     return (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 backdrop-blur-md animate-in fade-in duration-200">
             <div className="bg-[#09090b] w-[95vw] h-[90vh] rounded-2xl border border-zinc-800 shadow-2xl flex overflow-hidden">
-                
+
                 {/* --- LEFT PANEL: CONTROLS --- */}
                 <div className="w-[450px] flex flex-col border-r border-zinc-800 bg-[#0c0c0e]">
-                    
+
                     {/* Header */}
                     <div className="p-6 border-b border-zinc-800 flex justify-between items-center">
                         <div>
@@ -325,15 +325,15 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
 
                     {/* Content */}
                     <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
-                        
+
                         {/* WIZARD MODE */}
                         {activeTab === 'wizard' && (
                             <>
                                 <div className="flex items-center justify-between mb-6 px-2 relative">
                                     <div className="absolute top-1/2 left-0 w-full h-0.5 bg-zinc-800 -z-10"></div>
                                     {STEPS.map((s) => (
-                                        <div 
-                                            key={s.id} 
+                                        <div
+                                            key={s.id}
                                             className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${step >= s.id ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-500 border border-zinc-700'}`}
                                             title={s.label}
                                         >
@@ -355,13 +355,13 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                     {visibleSeriesList.map((s) => {
                                                         // Encontra o índice real no array principal (Store) para atualizações
                                                         const realIndex = config.series.findIndex(orig => orig.id === s.id);
-                                                        
+
                                                         return (
                                                             <div key={s.id} className={`flex items-center gap-2 p-2 rounded border transition-colors ${s.isCalculated ? 'bg-emerald-900/10 border-emerald-500/30' : 'bg-black/40 border-zinc-800'}`}>
                                                                 {s.isCalculated ? (
                                                                     <div className="w-5 h-5 rounded flex items-center justify-center bg-emerald-500/20 text-emerald-500 text-[10px] font-bold">ƒ</div>
                                                                 ) : (
-                                                                    <div className="w-2 h-2 rounded-full shrink-0" style={{backgroundColor: s.color}}></div>
+                                                                    <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }}></div>
                                                                 )}
                                                                 <div className="flex-1 min-w-0">
                                                                     <span className={`text-xs block truncate ${s.isCalculated ? 'text-emerald-300 font-bold' : 'text-white'}`}>
@@ -370,8 +370,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                                     <div className="flex items-center gap-2">
                                                                         {!s.isCalculated && (
                                                                             <div className="flex gap-2 mt-1">
-                                                                                <select 
-                                                                                    value={s.viewMode} 
+                                                                                <select
+                                                                                    value={s.viewMode}
                                                                                     onChange={(e) => handleSeriesChange(realIndex, 'viewMode', e.target.value)}
                                                                                     className="bg-zinc-800 text-[9px] text-zinc-300 rounded px-1 py-0.5 border border-zinc-700 outline-none"
                                                                                 >
@@ -379,15 +379,17 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                                                     <option value="mom">Var. Mensal (MoM)</option>
                                                                                     <option value="yoy">Var. Anual (YoY)</option>
                                                                                     <option value="12m">Acum. 12 Meses</option>
+                                                                                    <option value="3M_ANUALIZADO">3M Anualizado</option>
+                                                                                    <option value="6M_ANUALIZADO">6M Anualizado</option>
                                                                                 </select>
                                                                             </div>
                                                                         )}
                                                                     </div>
                                                                 </div>
                                                                 {s.isCalculated && (
-                                                                    <button onClick={() => { setEditingFormulaSeries(s); setIsFormulaModalOpen(true); }} className="text-zinc-500 hover:text-emerald-400 p-1"><FunctionSquare size={14}/></button>
+                                                                    <button onClick={() => { setEditingFormulaSeries(s); setIsFormulaModalOpen(true); }} className="text-zinc-500 hover:text-emerald-400 p-1"><FunctionSquare size={14} /></button>
                                                                 )}
-                                                                <button onClick={() => removeSeries(s.id)} className="text-zinc-600 hover:text-rose-500"><Trash2 size={14}/></button>
+                                                                <button onClick={() => removeSeries(s.id)} className="text-zinc-600 hover:text-rose-500"><Trash2 size={14} /></button>
                                                             </div>
                                                         );
                                                     })}
@@ -399,15 +401,15 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                             <div className="mb-2">
                                                 <div className="relative mb-2">
                                                     <Search className="absolute left-3 top-2.5 text-zinc-500" size={14} />
-                                                    <input 
-                                                        type="text" 
-                                                        placeholder="Adicionar indicador..." 
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Adicionar indicador..."
                                                         className="w-full bg-zinc-900 border border-zinc-800 rounded pl-9 pr-3 py-2 text-xs text-white focus:border-emerald-500 outline-none"
                                                         value={search}
                                                         onChange={(e) => setSearch(e.target.value)}
                                                     />
                                                 </div>
-                                                <button 
+                                                <button
                                                     onClick={() => { setEditingFormulaSeries(undefined); setIsFormulaModalOpen(true); }}
                                                     className="w-full border border-dashed border-emerald-500/50 text-emerald-500 hover:bg-emerald-500/10 py-2 rounded text-xs font-bold uppercase flex items-center justify-center gap-2 transition-colors"
                                                 >
@@ -428,7 +430,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             </div>
                                                             {ind.category && <span className="text-[9px] text-zinc-500 font-bold uppercase">{ind.category}</span>}
                                                         </div>
-                                                        <Plus size={14} className="text-zinc-600 group-hover:text-emerald-500 shrink-0"/>
+                                                        <Plus size={14} className="text-zinc-600 group-hover:text-emerald-500 shrink-0" />
                                                     </button>
                                                 ))}
                                             </div>
@@ -450,11 +452,11 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                             ].map(t => (
                                                 <button
                                                     key={t.id}
-                                                    onClick={() => setConfig(p => ({ 
-                                                        ...p, 
+                                                    onClick={() => setConfig(p => ({
+                                                        ...p,
                                                         chartType: t.id as any,
                                                         // Auto-set series types based on chart choice
-                                                        series: p.series.map(s => ({...s, type: ['pie', 'gauge', 'scatter', 'seasonality'].includes(t.id) ? 'line' : t.id as any})),
+                                                        series: p.series.map(s => ({ ...s, type: ['pie', 'gauge', 'scatter', 'seasonality'].includes(t.id) ? 'line' : t.id as any })),
                                                         // Auto-init scatter props
                                                         scatterGranularity: t.id === 'scatter' ? 'monthly' : undefined,
                                                         scatterXSeriesId: t.id === 'scatter' && p.series.length > 0 ? p.series[0].id : undefined,
@@ -482,17 +484,17 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                 <div className="mb-4">
                                                     <label className="text-[10px] text-zinc-400 block mb-1.5 uppercase font-bold flex items-center gap-2">
                                                         Agrupamento Temporal
-                                                        <Info size={12} className="text-zinc-600" title="A visão anual calcula a média de todos os meses do ano."/>
+                                                        <Info size={12} className="text-zinc-600" title="A visão anual calcula a média de todos os meses do ano." />
                                                     </label>
                                                     <div className="flex bg-black rounded p-1 border border-zinc-800">
-                                                        <button 
-                                                            onClick={() => setConfig(p => ({...p, scatterGranularity: 'monthly'}))}
+                                                        <button
+                                                            onClick={() => setConfig(p => ({ ...p, scatterGranularity: 'monthly' }))}
                                                             className={`flex-1 py-1.5 rounded text-[10px] font-bold uppercase transition-colors ${config.scatterGranularity === 'monthly' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
                                                         >
                                                             Mensal (Padrão)
                                                         </button>
-                                                        <button 
-                                                            onClick={() => setConfig(p => ({...p, scatterGranularity: 'yearly'}))}
+                                                        <button
+                                                            onClick={() => setConfig(p => ({ ...p, scatterGranularity: 'yearly' }))}
                                                             className={`flex-1 py-1.5 rounded text-[10px] font-bold uppercase transition-colors ${config.scatterGranularity === 'yearly' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
                                                         >
                                                             Média Anual
@@ -504,17 +506,17 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                     {/* Eixo X */}
                                                     <div>
                                                         <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo X</label>
-                                                        <select 
+                                                        <select
                                                             className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
                                                             value={config.scatterXIndicator?.code || ''}
                                                             onChange={(e) => {
                                                                 const code = parseInt(e.target.value);
                                                                 const ind = availableIndicators.find(i => i.code === code);
-                                                                if (ind) setConfig(p => ({...p, scatterXIndicator: { code: ind.code, label: ind.label }}));
+                                                                if (ind) setConfig(p => ({ ...p, scatterXIndicator: { code: ind.code, label: ind.label } }));
                                                             }}
                                                         >
                                                             <option value="" disabled>Selecione...</option>
-                                                            {availableIndicators.sort((a,b) => a.label.localeCompare(b.label)).map(s => (
+                                                            {availableIndicators.sort((a, b) => a.label.localeCompare(b.label)).map(s => (
                                                                 <option key={s.code} value={s.code}>{s.label}</option>
                                                             ))}
                                                         </select>
@@ -523,20 +525,20 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                     {/* Eixo Y */}
                                                     <div>
                                                         <label className="text-[10px] text-zinc-400 block mb-1 uppercase font-bold">Indicador Eixo Y</label>
-                                                        <select 
+                                                        <select
                                                             className="w-full bg-black border border-zinc-700 rounded px-2 py-2 text-xs text-white outline-none focus:border-emerald-500"
                                                             value={config.scatterYIndicator?.code || ''}
                                                             onChange={(e) => {
                                                                 const code = parseInt(e.target.value);
                                                                 const ind = availableIndicators.find(i => i.code === code);
-                                                                if (ind) setConfig(p => ({...p, scatterYIndicator: { code: ind.code, label: ind.label }}));
+                                                                if (ind) setConfig(p => ({ ...p, scatterYIndicator: { code: ind.code, label: ind.label } }));
                                                             }}
                                                         >
                                                             <option value="" disabled>Selecione...</option>
-                                                            {availableIndicators.sort((a,b) => a.label.localeCompare(b.label)).map(s => (
-                                                                <option 
-                                                                    key={s.code} 
-                                                                    value={s.code} 
+                                                            {availableIndicators.sort((a, b) => a.label.localeCompare(b.label)).map(s => (
+                                                                <option
+                                                                    key={s.code}
+                                                                    value={s.code}
                                                                     disabled={s.code === config.scatterXIndicator?.code}
                                                                     className={s.code === config.scatterXIndicator?.code ? 'text-zinc-600' : ''}
                                                                 >
@@ -555,26 +557,26 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                 <h4 className="text-xs font-bold text-emerald-500 uppercase mb-4 flex items-center gap-2">
                                                     <CalendarDays size={14} /> Configurações de Sazonalidade
                                                 </h4>
-                                                
+
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                    
+
                                                     {/* Column 1: Toggles */}
                                                     <div className="space-y-3">
                                                         <label className="flex items-center gap-2 cursor-pointer">
-                                                            <input 
-                                                                type="checkbox" 
+                                                            <input
+                                                                type="checkbox"
                                                                 checked={config.seasShowRealLines ?? true}
-                                                                onChange={(e) => setConfig(prev => ({...prev, seasShowRealLines: e.target.checked}))}
+                                                                onChange={(e) => setConfig(prev => ({ ...prev, seasShowRealLines: e.target.checked }))}
                                                                 className="accent-emerald-500 w-4 h-4 rounded border-zinc-700 bg-zinc-800"
                                                             />
                                                             <span className="text-xs text-zinc-300">Mostrar Linhas Anuais (Ghost)</span>
                                                         </label>
 
                                                         <label className="flex items-center gap-2 cursor-pointer">
-                                                            <input 
-                                                                type="checkbox" 
+                                                            <input
+                                                                type="checkbox"
                                                                 checked={config.seasShowAverage ?? true}
-                                                                onChange={(e) => setConfig(prev => ({...prev, seasShowAverage: e.target.checked}))}
+                                                                onChange={(e) => setConfig(prev => ({ ...prev, seasShowAverage: e.target.checked }))}
                                                                 className="accent-emerald-500 w-4 h-4 rounded border-zinc-700 bg-zinc-800"
                                                             />
                                                             <span className="text-xs text-zinc-300">Mostrar Média (Tendência)</span>
@@ -585,10 +587,10 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                     <div className="space-y-4">
                                                         <div className={`transition-opacity ${config.seasShowAverage === false ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
                                                             <label className={`flex items-center gap-2 cursor-pointer mb-2 ${!config.seasShowAverage ? 'opacity-50 cursor-not-allowed' : ''}`}>
-                                                                <input 
-                                                                    type="checkbox" 
+                                                                <input
+                                                                    type="checkbox"
                                                                     checked={config.seasUseHistoricalAvg ?? false}
-                                                                    onChange={(e) => setConfig(prev => ({...prev, seasUseHistoricalAvg: e.target.checked}))}
+                                                                    onChange={(e) => setConfig(prev => ({ ...prev, seasUseHistoricalAvg: e.target.checked }))}
                                                                     disabled={!config.seasShowAverage}
                                                                     className="accent-emerald-500 w-4 h-4 rounded border-zinc-700 bg-zinc-800"
                                                                 />
@@ -598,20 +600,20 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             <div className={`transition-all ${config.seasUseHistoricalAvg ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
                                                                 <label className="text-[10px] font-bold text-zinc-500 uppercase block mb-1">Janela de Comparação (Anos)</label>
                                                                 <div className="flex items-center gap-2">
-                                                                    <button 
-                                                                        onClick={() => setConfig(prev => ({...prev, seasLookbackYears: Math.max(1, (prev.seasLookbackYears || 5) - 1)}))}
+                                                                    <button
+                                                                        onClick={() => setConfig(prev => ({ ...prev, seasLookbackYears: Math.max(1, (prev.seasLookbackYears || 5) - 1) }))}
                                                                         className="w-8 h-8 rounded bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center"
                                                                     >
                                                                         -
                                                                     </button>
-                                                                    <input 
-                                                                        type="number" 
+                                                                    <input
+                                                                        type="number"
                                                                         value={config.seasLookbackYears ?? 5}
-                                                                        onChange={(e) => setConfig(prev => ({...prev, seasLookbackYears: Math.max(1, parseInt(e.target.value) || 1)}))}
+                                                                        onChange={(e) => setConfig(prev => ({ ...prev, seasLookbackYears: Math.max(1, parseInt(e.target.value) || 1) }))}
                                                                         className="w-16 h-8 bg-black border border-zinc-700 rounded text-center text-xs text-white font-mono focus:border-emerald-500 outline-none"
                                                                     />
-                                                                    <button 
-                                                                        onClick={() => setConfig(prev => ({...prev, seasLookbackYears: (prev.seasLookbackYears || 5) + 1}))}
+                                                                    <button
+                                                                        onClick={() => setConfig(prev => ({ ...prev, seasLookbackYears: (prev.seasLookbackYears || 5) + 1 }))}
                                                                         className="w-8 h-8 rounded bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center"
                                                                     >
                                                                         +
@@ -635,19 +637,19 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                 return (
                                                     <div key={s.id} className={`bg-zinc-900 p-3 rounded border border-zinc-800`}>
                                                         <div className="flex items-center gap-2 mb-2">
-                                                            <div className="w-2 h-2 rounded-full" style={{backgroundColor: s.color}}></div>
+                                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }}></div>
                                                             <span className="text-xs font-bold text-white truncate">{s.indicator.label}</span>
                                                         </div>
-                                                        
+
                                                         {/* CONTROLES COMPLETOS DE GEOMETRIA (RESTAURADOS) */}
                                                         <div className="grid grid-cols-2 gap-3">
-                                                            
+
                                                             {/* Nome Personalizado (Legenda) */}
                                                             <div className="col-span-2">
                                                                 <label className="text-[9px] text-zinc-500 uppercase block mb-1">Nome na Legenda</label>
-                                                                <input 
-                                                                    type="text" 
-                                                                    value={s.nameOverride || ''} 
+                                                                <input
+                                                                    type="text"
+                                                                    value={s.nameOverride || ''}
                                                                     onChange={(e) => handleSeriesChange(realIndex, 'nameOverride', e.target.value)}
                                                                     className="w-full bg-black border border-zinc-700 rounded text-xs text-zinc-300 px-2 py-1 outline-none focus:border-emerald-500 transition-colors"
                                                                     placeholder={s.indicator.label}
@@ -658,7 +660,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             <div>
                                                                 <label className="text-[9px] text-zinc-500 uppercase block mb-1">Cor</label>
                                                                 <div className="flex items-center gap-2">
-                                                                    <input type="color" value={s.color} onChange={(e) => handleSeriesChange(realIndex, 'color', e.target.value)} className="w-6 h-6 rounded bg-transparent border-0 cursor-pointer"/>
+                                                                    <input type="color" value={s.color} onChange={(e) => handleSeriesChange(realIndex, 'color', e.target.value)} className="w-6 h-6 rounded bg-transparent border-0 cursor-pointer" />
                                                                     <span className="text-[10px] font-mono text-zinc-400">{s.color}</span>
                                                                 </div>
                                                             </div>
@@ -666,8 +668,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             {/* Tipo de Gráfico */}
                                                             <div>
                                                                 <label className="text-[9px] text-zinc-500 uppercase block mb-1">Tipo</label>
-                                                                <select 
-                                                                    value={s.type} 
+                                                                <select
+                                                                    value={s.type}
                                                                     onChange={(e) => handleSeriesChange(realIndex, 'type', e.target.value)}
                                                                     className="w-full bg-black border border-zinc-700 rounded text-xs text-zinc-300 px-2 py-1 outline-none"
                                                                 >
@@ -690,8 +692,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             {/* Estilo da Linha */}
                                                             <div>
                                                                 <label className="text-[9px] text-zinc-500 uppercase block mb-1">Estilo</label>
-                                                                <select 
-                                                                    value={s.lineStyle} 
+                                                                <select
+                                                                    value={s.lineStyle}
                                                                     onChange={(e) => handleSeriesChange(realIndex, 'lineStyle', e.target.value)}
                                                                     className="w-full bg-black border border-zinc-700 rounded text-xs text-zinc-300 px-2 py-1 outline-none"
                                                                 >
@@ -710,8 +712,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                             {/* Labels */}
                                                             <div>
                                                                 <label className="text-[9px] text-zinc-500 uppercase block mb-1">Rótulos</label>
-                                                                <select 
-                                                                    value={s.showLabels} 
+                                                                <select
+                                                                    value={s.showLabels}
                                                                     onChange={(e) => handleSeriesChange(realIndex, 'showLabels', e.target.value)}
                                                                     className="w-full bg-black border border-zinc-700 rounded text-xs text-zinc-300 px-2 py-1 outline-none"
                                                                 >
@@ -732,16 +734,16 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                 {step === 4 && (
                                     <div className="space-y-6">
                                         <h3 className="text-lg font-bold text-zinc-200">4. Eixos & Escalas</h3>
-                                        
+
                                         {/* CONTROLES DE DATA E EIXOS */}
                                         <div className="bg-zinc-900 border border-zinc-800 rounded p-4 space-y-4">
-                                            
+
                                             {/* Intervalo de Tempo */}
                                             <div>
                                                 <h4 className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2 mb-3 border-b border-zinc-800 pb-1">
                                                     <Calendar size={12} /> Intervalo de Tempo
                                                 </h4>
-                                                
+
                                                 <div className="grid grid-cols-2 gap-4">
                                                     {/* Início */}
                                                     <div>
@@ -792,19 +794,19 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                 <h4 className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2 mb-3 border-b border-zinc-800 pb-1 mt-4">
                                                     <Maximize size={12} /> Limites dos Eixos (Y)
                                                 </h4>
-                                                
+
                                                 <div className="space-y-3">
                                                     {/* Eixo Esquerdo */}
                                                     <div className="p-2 bg-black/40 rounded border border-zinc-800">
                                                         <div className="flex justify-between items-center mb-2">
                                                             <span className="text-[10px] font-bold text-zinc-300">Eixo Esquerdo</span>
                                                             <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
-                                                                <input type="checkbox" checked={config.leftAxisLog} onChange={(e) => setConfig(p => ({...p, leftAxisLog: e.target.checked}))} /> Logarítmico
+                                                                <input type="checkbox" checked={config.leftAxisLog} onChange={(e) => setConfig(p => ({ ...p, leftAxisLog: e.target.checked }))} /> Logarítmico
                                                             </label>
                                                         </div>
                                                         <div className="flex gap-2">
-                                                            <input type="number" placeholder="Min" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.leftAxisMin ?? ''} onChange={(e) => setConfig(p => ({...p, leftAxisMin: e.target.value ? Number(e.target.value) : undefined}))} />
-                                                            <input type="number" placeholder="Max" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.leftAxisMax ?? ''} onChange={(e) => setConfig(p => ({...p, leftAxisMax: e.target.value ? Number(e.target.value) : undefined}))} />
+                                                            <input type="number" placeholder="Min" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.leftAxisMin ?? ''} onChange={(e) => setConfig(p => ({ ...p, leftAxisMin: e.target.value ? Number(e.target.value) : undefined }))} />
+                                                            <input type="number" placeholder="Max" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.leftAxisMax ?? ''} onChange={(e) => setConfig(p => ({ ...p, leftAxisMax: e.target.value ? Number(e.target.value) : undefined }))} />
                                                         </div>
                                                     </div>
 
@@ -813,12 +815,12 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                         <div className="flex justify-between items-center mb-2">
                                                             <span className="text-[10px] font-bold text-zinc-300">Eixo Direito</span>
                                                             <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
-                                                                <input type="checkbox" checked={config.rightAxisLog} onChange={(e) => setConfig(p => ({...p, rightAxisLog: e.target.checked}))} /> Logarítmico
+                                                                <input type="checkbox" checked={config.rightAxisLog} onChange={(e) => setConfig(p => ({ ...p, rightAxisLog: e.target.checked }))} /> Logarítmico
                                                             </label>
                                                         </div>
                                                         <div className="flex gap-2">
-                                                            <input type="number" placeholder="Min" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.rightAxisMin ?? ''} onChange={(e) => setConfig(p => ({...p, rightAxisMin: e.target.value ? Number(e.target.value) : undefined}))} />
-                                                            <input type="number" placeholder="Max" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.rightAxisMax ?? ''} onChange={(e) => setConfig(p => ({...p, rightAxisMax: e.target.value ? Number(e.target.value) : undefined}))} />
+                                                            <input type="number" placeholder="Min" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.rightAxisMin ?? ''} onChange={(e) => setConfig(p => ({ ...p, rightAxisMin: e.target.value ? Number(e.target.value) : undefined }))} />
+                                                            <input type="number" placeholder="Max" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.rightAxisMax ?? ''} onChange={(e) => setConfig(p => ({ ...p, rightAxisMax: e.target.value ? Number(e.target.value) : undefined }))} />
                                                         </div>
                                                     </div>
                                                 </div>
@@ -832,14 +834,14 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                 {step === 5 && (
                                     <div className="space-y-6">
                                         <h3 className="text-lg font-bold text-zinc-200">5. Cosmética Final</h3>
-                                        
+
                                         {/* Título */}
                                         <div>
                                             <label className="text-xs font-bold text-zinc-500 uppercase block mb-1">Título do Gráfico</label>
-                                            <input 
-                                                type="text" 
-                                                value={config.title} 
-                                                onChange={(e) => setConfig(p => ({...p, title: e.target.value}))}
+                                            <input
+                                                type="text"
+                                                value={config.title}
+                                                onChange={(e) => setConfig(p => ({ ...p, title: e.target.value }))}
                                                 className="w-full bg-zinc-900 border border-zinc-800 rounded px-3 py-2 text-white text-sm focus:border-emerald-500 outline-none"
                                                 placeholder="Ex: Correlação Juros x Inflação"
                                             />
@@ -850,9 +852,9 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                             <label className="text-xs font-bold text-zinc-500 uppercase block mb-2">Posição da Legenda</label>
                                             <div className="grid grid-cols-4 gap-2">
                                                 {['top', 'bottom', 'left', 'right'].map(pos => (
-                                                    <button 
+                                                    <button
                                                         key={pos}
-                                                        onClick={() => setConfig(p => ({...p, legendPosition: pos as any}))}
+                                                        onClick={() => setConfig(p => ({ ...p, legendPosition: pos as any }))}
                                                         className={`py-1.5 rounded border text-[10px] uppercase font-bold ${config.legendPosition === pos ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:border-zinc-500'}`}
                                                     >
                                                         {pos}
@@ -865,19 +867,19 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                         <div className="bg-zinc-900 border border-zinc-800 rounded p-3 space-y-3">
                                             <label className="flex items-center justify-between cursor-pointer">
                                                 <span className="text-xs text-zinc-300 flex items-center gap-2"><Grid size={14} /> Linhas de Grade</span>
-                                                <input type="checkbox" checked={config.showGrid} onChange={(e) => setConfig(p => ({...p, showGrid: e.target.checked}))} className="accent-emerald-500" />
+                                                <input type="checkbox" checked={config.showGrid} onChange={(e) => setConfig(p => ({ ...p, showGrid: e.target.checked }))} className="accent-emerald-500" />
                                             </label>
                                             <label className="flex items-center justify-between cursor-pointer">
                                                 <span className="text-xs text-zinc-300 flex items-center gap-2"><Activity size={14} /> Destacar Recessões</span>
-                                                <input type="checkbox" checked={config.showRecessions} onChange={(e) => setConfig(p => ({...p, showRecessions: e.target.checked}))} className="accent-emerald-500" />
+                                                <input type="checkbox" checked={config.showRecessions} onChange={(e) => setConfig(p => ({ ...p, showRecessions: e.target.checked }))} className="accent-emerald-500" />
                                             </label>
                                             <label className="flex items-center justify-between cursor-pointer">
                                                 <span className="text-xs text-zinc-300 flex items-center gap-2"><Maximize size={14} /> Slider de Zoom (DataZoom)</span>
-                                                <input type="checkbox" checked={config.showDataZoom} onChange={(e) => setConfig(p => ({...p, showDataZoom: e.target.checked}))} className="accent-emerald-500" />
+                                                <input type="checkbox" checked={config.showDataZoom} onChange={(e) => setConfig(p => ({ ...p, showDataZoom: e.target.checked }))} className="accent-emerald-500" />
                                             </label>
                                             <label className="flex items-center justify-between cursor-pointer">
                                                 <span className="text-xs text-zinc-300 flex items-center gap-2"><Divide size={14} /> Normalizar (Base 100)</span>
-                                                <input type="checkbox" checked={config.normalize} onChange={(e) => setConfig(p => ({...p, normalize: e.target.checked}))} className="accent-emerald-500" />
+                                                <input type="checkbox" checked={config.normalize} onChange={(e) => setConfig(p => ({ ...p, normalize: e.target.checked }))} className="accent-emerald-500" />
                                             </label>
                                         </div>
 
@@ -886,9 +888,9 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                             <label className="text-xs font-bold text-zinc-500 uppercase block mb-2">Cor do Tema (Sliders)</label>
                                             <div className="flex gap-2">
                                                 {COLORS.map(c => (
-                                                    <button 
+                                                    <button
                                                         key={c}
-                                                        onClick={() => setConfig(p => ({...p, themeColor: c}))}
+                                                        onClick={() => setConfig(p => ({ ...p, themeColor: c }))}
                                                         className={`w-6 h-6 rounded-full border-2 ${config.themeColor === c ? 'border-white scale-110' : 'border-transparent'}`}
                                                         style={{ backgroundColor: c }}
                                                     />
@@ -904,11 +906,11 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                         {activeTab === 'pro' && (
                             <div className="space-y-4 h-full flex flex-col">
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-lg font-bold text-zinc-200 flex items-center gap-2"><Code size={18}/> Editor JSON</h3>
+                                    <h3 className="text-lg font-bold text-zinc-200 flex items-center gap-2"><Code size={18} /> Editor JSON</h3>
                                     <span className="text-[10px] text-zinc-500 font-mono">Modo Avançado</span>
                                 </div>
                                 <div className="flex-1 relative">
-                                    <textarea 
+                                    <textarea
                                         className={`w-full h-full bg-[#09090b] border ${jsonError ? 'border-rose-500' : 'border-zinc-700'} rounded p-3 font-mono text-xs text-zinc-300 focus:outline-none resize-none`}
                                         value={jsonConfig}
                                         onChange={handleJsonChange}
@@ -933,14 +935,14 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                         {step > 1 && activeTab === 'wizard' ? (
                             <button onClick={() => setStep(s => s - 1)} className="flex items-center gap-2 text-xs font-bold text-zinc-400 hover:text-white uppercase"><ArrowLeft size={14} /> Voltar</button>
                         ) : <div></div>}
-                        
+
                         <div className="flex gap-3">
                             <button onClick={onClose} className="px-4 py-2 text-xs font-bold text-zinc-500 hover:text-white">Cancelar</button>
                             {activeTab === 'wizard' && step < 5 ? (
-                                <button onClick={() => setStep(s => s + 1)} className="px-6 py-2 bg-white text-black rounded hover:bg-zinc-200 text-xs font-bold uppercase flex items-center gap-2">Próximo <ArrowRight size={14}/></button>
+                                <button onClick={() => setStep(s => s + 1)} className="px-6 py-2 bg-white text-black rounded hover:bg-zinc-200 text-xs font-bold uppercase flex items-center gap-2">Próximo <ArrowRight size={14} /></button>
                             ) : (
                                 <button onClick={() => { onSave(config); onClose(); }} className="px-6 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-500 text-xs font-bold uppercase shadow-lg shadow-emerald-900/20 flex items-center gap-2">
-                                    <Save size={14}/> Salvar Gráfico
+                                    <Save size={14} /> Salvar Gráfico
                                 </button>
                             )}
                         </div>
@@ -953,7 +955,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                     <div className="absolute top-4 left-4 z-10 bg-black/50 backdrop-blur-sm px-3 py-1.5 rounded border border-white/10 text-[10px] text-white font-bold uppercase tracking-widest flex items-center gap-2">
                         <Monitor size={12} className="text-emerald-500" /> Live Preview
                     </div>
-                    
+
                     <div className="flex-1 p-8 flex items-center justify-center">
                         {config.chartType === 'scatter' && (!config.scatterXIndicator || !config.scatterYIndicator) ? (
                             <div className="text-center opacity-50 flex flex-col items-center">
@@ -970,8 +972,8 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                             </div>
                         ) : (
                             <div className="w-full h-full max-h-[600px] border border-zinc-800 rounded-lg shadow-2xl overflow-hidden">
-                                <AdvancedChartWidget 
-                                    config={config} 
+                                <AdvancedChartWidget
+                                    config={config}
                                     recessionData={recessionData}
                                 />
                             </div>
@@ -986,7 +988,7 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
             </div>
 
             {/* FORMULA MODAL */}
-            <FormulaBuilderModal 
+            <FormulaBuilderModal
                 isOpen={isFormulaModalOpen}
                 onClose={() => setIsFormulaModalOpen(false)}
                 onSave={handleSaveFormula}

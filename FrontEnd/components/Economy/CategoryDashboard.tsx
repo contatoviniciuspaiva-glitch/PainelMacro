@@ -1649,6 +1649,104 @@ const MUNDSTOCK_INFLATION_PRESET = {
   category: "INFLAÇÃO",
   widgets: [
     {
+      "id": "w-META-INFLACAO-2025",
+      "series": [
+        {
+          "id": "s-13522-IPCA",
+          "indicator": {
+            "label": "IPCA (12m)",
+            "code": 13522,
+            "defaultView": "MENSAL",
+            "allowedViews": ["MENSAL"],
+            "unit": "%",
+            "category": "INFLAÇÃO"
+          },
+          "type": "line",
+          "color": "#0000ff",
+          "yAxisIndex": 0,
+          "viewMode": "value",
+          "lineStyle": "solid",
+          "smooth": true,
+          "nameOverride": "IPCA (12m)",
+          "showLabels": "last",
+          "labelFontSize": 10,
+          "labelFontWeight": "bold"
+        },
+        {
+          "id": "s-13521-META",
+          "indicator": {
+            "label": "Meta",
+            "code": 13521,
+            "defaultView": "MENSAL",
+            "allowedViews": ["MENSAL"],
+            "unit": "%",
+            "category": "INFLAÇÃO"
+          },
+          "type": "line",
+          "color": "#000000",
+          "yAxisIndex": 0,
+          "viewMode": "value",
+          "lineStyle": "dashed",
+          "smooth": false,
+          "nameOverride": "Meta Central",
+          "showLabels": "none"
+        },
+        {
+          "id": "s-93522-TETO",
+          "indicator": {
+            "label": "Teto da Meta",
+            "code": 93522,
+            "defaultView": "MENSAL",
+            "allowedViews": ["MENSAL"],
+            "unit": "%",
+            "category": "INFLAÇÃO"
+          },
+          "type": "line",
+          "color": "#ff0000",
+          "yAxisIndex": 0,
+          "viewMode": "value",
+          "lineStyle": "dotted",
+          "smooth": false,
+          "nameOverride": "Teto",
+          "showLabels": "none"
+        },
+        {
+          "id": "s-93523-PISO",
+          "indicator": {
+            "label": "Piso da Meta",
+            "code": 93523,
+            "defaultView": "MENSAL",
+            "allowedViews": ["MENSAL"],
+            "unit": "%",
+            "category": "INFLAÇÃO"
+          },
+          "type": "line",
+          "color": "#ff0000",
+          "yAxisIndex": 0,
+          "viewMode": "value",
+          "lineStyle": "dotted",
+          "smooth": false,
+          "nameOverride": "Piso",
+          "showLabels": "none"
+        }
+      ],
+      "chartType": "line",
+      "showRecessions": true,
+      "showGrid": true,
+      "showDataZoom": false,
+      "normalize": false,
+      "leftAxisLog": false,
+      "rightAxisLog": false,
+      "themeColor": "#10b981",
+      "title": "Regime de Metas de Inflação",
+      "legendPosition": "top",
+      "dateRange": {
+        "start": "2005-01-01"
+      },
+      "leftAxisMin": 0,
+      "leftAxisMax": 15
+    },
+    {
       "id": "w-1766764137313",
       "series": [
         {
@@ -1965,6 +2063,17 @@ const MUNDSTOCK_INFLATION_PRESET = {
   "layouts": {
     "lg": [
       {
+        "w": 12,
+        "h": 9,
+        "x": 0,
+        "y": 0,
+        "i": "w-META-INFLACAO-2025",
+        "minW": 6,
+        "minH": 6,
+        "moved": false,
+        "static": false
+      },
+      {
         "w": 6,
         "h": 9,
         "x": 0,
@@ -2033,6 +2142,15 @@ const MUNDSTOCK_INFLATION_PRESET = {
     ],
     "md": [
       {
+        "w": 12,
+        "h": 9,
+        "x": 0,
+        "y": 0,
+        "i": "w-META-INFLACAO-2025",
+        "moved": false,
+        "static": false
+      },
+      {
         "w": 1,
         "h": 1,
         "x": 0,
@@ -2043,6 +2161,15 @@ const MUNDSTOCK_INFLATION_PRESET = {
       }
     ],
     "sm": [
+      {
+        "i": "w-META-INFLACAO-2025",
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 9,
+        "minW": 3,
+        "minH": 6
+      },
       {
         "i": "w-1766764129564-433",
         "x": 0,
@@ -2062,7 +2189,7 @@ const MUNDSTOCK_INFLATION_PRESET = {
         "minH": 6
       },
       {
-        "i": "w-1766764129564-13522",
+        "i": "w-1766764129564-93522",
         "x": 8,
         "y": 0,
         "w": 4,
@@ -2071,7 +2198,7 @@ const MUNDSTOCK_INFLATION_PRESET = {
         "minH": 6
       },
       {
-        "i": "w-1766764129564-13523",
+        "i": "w-1766764129564-93523",
         "x": 0,
         "y": 6,
         "w": 4,
@@ -2948,7 +3075,15 @@ export const CategoryDashboard: React.FC<CategoryDashboardProps> = ({ category, 
             margin={[20, 20]}
           >
             {widgets.map(widget => (
-              <div key={widget.id}>
+              <div
+                key={widget.id}
+                onMouseDown={(e) => {
+                  // Allow clicks on buttons to pass through without starting drag
+                  if ((e.target as HTMLElement).closest('button')) {
+                    e.stopPropagation();
+                  }
+                }}
+              >
                 <AdvancedChartWidget
                   config={widget}
                   recessionData={recessionData}

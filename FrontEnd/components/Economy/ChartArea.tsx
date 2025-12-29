@@ -25,10 +25,10 @@ interface StatsData {
 export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompare }) => {
     const chartContainerRef = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<IChartApi | null>(null);
-    const leftColumnRef = useRef<HTMLDivElement>(null); 
+    const leftColumnRef = useRef<HTMLDivElement>(null);
     const recessionPrimitiveRef = useRef<RecessionPrimitive | null>(null);
     const mainSeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
-    
+
     // Resize State
     const [chartHeightPercent, setChartHeightPercent] = useState(55);
     const [isResizing, setIsResizing] = useState(false);
@@ -39,16 +39,23 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
     const [stats, setStats] = useState<StatsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
-    
+
     // UI Options
     const [showRecessions, setShowRecessions] = useState(false);
-    
+
     // Notepad State
     const [note, setNote] = useState('');
 
     // Formatter Helpers
     const fmtVal = (val: number) => val?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const fmtDate = (dateStr: string) => new Date(dateStr).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const fmtDate = (dateStr: string) => {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+        return new Date(dateStr).toLocaleDateString('pt-BR');
+    };
 
     // Exception for CAGED
     const isCaged = indicator.code === 28763;
@@ -71,10 +78,10 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
                 const recessionData = await fetchRecessions();
                 const clusters = getRecessionClusters(recessionData);
-                
+
                 // Alinha as datas da recessão com os pontos do gráfico
                 const alignedClusters = alignRecessions(clusters, chartDataForAlign);
-                
+
                 const color = 'rgba(255, 80, 80, 0.12)';
 
                 const primitive = new RecessionPrimitive(chartInstance.current, alignedClusters, color);
@@ -146,15 +153,17 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
     const handleDownloadCSV = () => {
         if (!rawData || rawData.length === 0) return;
-        const headers = ['Data Ref.', `Valor (${indicator.unit})`, 'Var. Mensal', 'Var. Anual', 'Acum. 12M'];
+        const headers = ['Data Ref.', `Valor (${indicator.unit})`, 'Var. Mensal', 'Var. Anual', 'Acum. 12M', '3M Anualizado', '6M Anualizado'];
         const csvContent = [
             headers.join(','),
             ...rawData.map(row => [
-                new Date(row.date).toLocaleDateString('pt-BR'),
+                fmtDate(row.date),
                 `"${row.value.toString().replace('.', ',')}"`,
                 row.mom ? `"${row.mom.toString().replace('.', ',')}"` : '',
                 row.yoy ? `"${row.yoy.toString().replace('.', ',')}"` : '',
-                row.acum_12m ? `"${row.acum_12m.toString().replace('.', ',')}"` : ''
+                row.acum_12m ? `"${row.acum_12m.toString().replace('.', ',')}"` : '',
+                row.three_month_annualized ? `"${row.three_month_annualized.toString().replace('.', ',')}"` : '',
+                row.six_month_annualized ? `"${row.six_month_annualized.toString().replace('.', ',')}"` : ''
             ].join(','))
         ].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -243,10 +252,10 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                 }
                 const dataForChart = [...data].sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
                 const dataForTable = [...data].sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
-                
-                setRawData(dataForTable); 
+
+                setRawData(dataForTable);
                 setStats(calculateStatistics(dataForChart));
-                
+
                 const chartSeriesData = dataForChart.map((d: any) => ({ time: d.date, value: Number(d.value) }));
                 setChartDataForAlign(chartSeriesData);
 
@@ -255,9 +264,9 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                     topColor: 'rgba(16, 185, 129, 0.2)',
                     bottomColor: 'rgba(16, 185, 129, 0.0)',
                     lineWidth: 2,
-                    priceFormat: { 
-                        type: 'custom', 
-                        formatter: (p: number) => `${p.toFixed(2)} ${indicator.unit}` 
+                    priceFormat: {
+                        type: 'custom',
+                        formatter: (p: number) => `${p.toFixed(2)} ${indicator.unit}`
                     },
                 });
                 series.setData(chartSeriesData);
@@ -310,7 +319,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
     return (
         <div className="flex flex-col h-full w-full bg-[#09090b] text-zinc-300 relative overflow-hidden">
-            
+
             {/* --- HEADER SUPERIOR --- */}
             <div className="h-20 border-b border-zinc-800 bg-[#0c0c0e] shrink-0 flex items-center justify-between px-6">
                 <div className="flex items-center gap-4">
@@ -329,7 +338,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                             </span>
                         </div>
                         <div className="flex items-center gap-3 mt-1.5 text-xs text-zinc-500 font-mono">
-                            <span className="flex items-center gap-1"><Hash size={12}/> CÓD: {indicator.code}</span>
+                            <span className="flex items-center gap-1"><Hash size={12} /> CÓD: {indicator.code}</span>
                             <span className="w-1 h-1 bg-zinc-700 rounded-full"></span>
                             <span className="flex items-center gap-1">FONTE: {indicator.source || 'BCB/IBGE'}</span>
                             <span className="w-1 h-1 bg-zinc-700 rounded-full"></span>
@@ -348,41 +357,41 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
             {/* --- LAYOUT PRINCIPAL (Split View) --- */}
             <div className="flex flex-1 overflow-hidden">
-                
+
                 {/* LADO ESQUERDO: GRÁFICO & TABELA */}
                 <div ref={leftColumnRef} className="flex-1 flex flex-col min-w-0 border-r border-zinc-800 relative">
-                    
+
                     {/* Gráfico */}
                     <div style={{ height: `${chartHeightPercent}%` }} className="relative bg-[#09090b] min-h-[100px]">
-                        
+
                         {/* Toolbar do Gráfico */}
                         <div className="absolute top-3 left-4 z-10 flex items-center gap-2">
                             <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest bg-zinc-900/80 px-2 py-1 rounded border border-zinc-800 backdrop-blur-sm">
                                 Evolução Histórica
                             </span>
-                            
+
                             {/* BOTÃO TOGGLE RECESSÕES */}
-                            <button 
+                            <button
                                 onClick={handleRecessionToggle}
                                 className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors backdrop-blur-sm border ${showRecessions ? 'bg-zinc-800 text-white border-zinc-600' : 'bg-zinc-900/80 text-zinc-500 border-zinc-800 hover:text-zinc-300'}`}
                                 title="Destacar períodos de recessão (CODACE)"
                             >
-                                {showRecessions ? <Eye size={12} className="text-emerald-500"/> : <EyeOff size={12}/>}
+                                {showRecessions ? <Eye size={12} className="text-emerald-500" /> : <EyeOff size={12} />}
                                 Recessões
                             </button>
                         </div>
-                        
+
                         {loading && (
                             <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#09090b]/80 backdrop-blur-sm">
                                 <RefreshCw className="animate-spin text-emerald-500" size={32} />
                             </div>
                         )}
-                        
+
                         <div ref={chartContainerRef} className="w-full h-full" />
                     </div>
 
                     {/* Resizer */}
-                    <div 
+                    <div
                         onMouseDown={startResizing}
                         className="h-1.5 bg-[#0c0c0e] border-y border-zinc-800 cursor-row-resize flex items-center justify-center hover:bg-emerald-500/20 hover:border-emerald-500/50 transition-colors z-30 group"
                     >
@@ -393,7 +402,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                     <div className="flex-1 flex flex-col bg-[#0c0c0e] min-h-0">
                         <div className="px-4 py-2 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50">
                             <h3 className="text-xs font-bold text-zinc-300 uppercase flex items-center gap-2">
-                                <Table size={14} className="text-blue-500"/> Dados Tabelados
+                                <Table size={14} className="text-blue-500" /> Dados Tabelados
                             </h3>
                             <div className="flex items-center gap-3">
                                 <span className="text-[10px] text-zinc-500 font-mono">{rawData.length} registros</span>
@@ -411,6 +420,8 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                                         <th className="px-4 py-3 text-right">Var. Mensal</th>
                                         <th className="px-4 py-3 text-right">Var. Anual</th>
                                         <th className="px-4 py-3 text-right">Acum. 12M</th>
+                                        <th className="px-4 py-3 text-right">3M Ann.</th>
+                                        <th className="px-4 py-3 text-right">6M Ann.</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-zinc-800/50 font-mono text-zinc-300">
@@ -427,6 +438,12 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                                             <td className="px-4 py-2 text-right text-zinc-500">
                                                 {row.acum_12m ? `${fmtVal(row.acum_12m)}${getSuffix()}` : '--'}
                                             </td>
+                                            <td className="px-4 py-2 text-right text-zinc-500">
+                                                {row.three_month_annualized ? `${fmtVal(row.three_month_annualized)}${getSuffix()}` : '--'}
+                                            </td>
+                                            <td className="px-4 py-2 text-right text-zinc-500">
+                                                {row.six_month_annualized ? `${fmtVal(row.six_month_annualized)}${getSuffix()}` : '--'}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -439,20 +456,20 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                 <div className="w-[300px] bg-[#0c0c0e] flex flex-col shrink-0 border-l border-zinc-800">
                     <div className="grid grid-cols-2 gap-2 p-3 border-b border-zinc-800 bg-[#0c0c0e]">
                         <button onClick={onCompare} className="flex items-center justify-center gap-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-blue-500/50 text-zinc-400 hover:text-blue-400 py-2 rounded transition-all text-[10px] font-bold uppercase tracking-wider group shadow-sm">
-                            <Activity size={14} className="group-hover:text-blue-500"/> Comparar Série
+                            <Activity size={14} className="group-hover:text-blue-500" /> Comparar Série
                         </button>
                         <button className="flex items-center justify-center gap-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-purple-500/50 text-zinc-400 hover:text-purple-400 py-2 rounded transition-all text-[10px] font-bold uppercase tracking-wider group shadow-sm">
-                            <TrendingUp size={14} className="group-hover:text-purple-500"/> Projetar
+                            <TrendingUp size={14} className="group-hover:text-purple-500" /> Projetar
                         </button>
                     </div>
                     <div className="px-4 py-3 border-b border-zinc-800 bg-zinc-900/20 flex items-center justify-between">
                         <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wide flex items-center gap-2">
-                            <StickyNote size={14} className="text-amber-500"/> Caderno de Pesquisa
+                            <StickyNote size={14} className="text-amber-500" /> Caderno de Pesquisa
                         </h3>
                         <span className="text-[9px] text-zinc-600 font-mono border border-zinc-800 px-1.5 rounded">{note.length} chars</span>
                     </div>
                     <div className="flex-1 relative">
-                        <textarea className="w-full h-full bg-[#0c0c0e] p-4 text-xs text-zinc-300 font-mono resize-none focus:outline-none placeholder:text-zinc-700 leading-relaxed custom-scrollbar selection:bg-amber-500/20 selection:text-amber-200" placeholder={`Escreva suas teses...\n\nO texto é salvo automaticamente.`} value={note} onChange={handleNoteChange} spellCheck={false}/>
+                        <textarea className="w-full h-full bg-[#0c0c0e] p-4 text-xs text-zinc-300 font-mono resize-none focus:outline-none placeholder:text-zinc-700 leading-relaxed custom-scrollbar selection:bg-amber-500/20 selection:text-amber-200" placeholder={`Escreva suas teses...\n\nO texto é salvo automaticamente.`} value={note} onChange={handleNoteChange} spellCheck={false} />
                     </div>
                     <div className="px-4 py-3 border-t border-zinc-800 bg-zinc-900/10">
                         <div className="flex items-start gap-2 text-[9px] text-zinc-600">
@@ -472,7 +489,7 @@ const StatBox = ({ label, value, unit, date, highlight = false }: any) => (
     <div className={`flex flex-col px-4 py-2 rounded border min-w-[120px] ${highlight ? 'bg-zinc-900 border-zinc-700' : 'border-zinc-800 bg-transparent'}`}>
         <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider mb-0.5">{label}</span>
         <span className={`text-lg font-mono font-bold tracking-tight ${highlight ? 'text-white' : 'text-zinc-300'}`}>{value !== undefined ? value.toFixed(2) : '--'}<span className="text-xs text-zinc-600 ml-0.5">{unit}</span></span>
-        {date && <span className="text-[8px] text-zinc-600 font-mono mt-0.5 flex items-center gap-1"><Calendar size={8}/> {new Date(date).toLocaleDateString('pt-BR', {month:'short', year:'2-digit'})}</span>}
+        {date && <span className="text-[8px] text-zinc-600 font-mono mt-0.5 flex items-center gap-1"><Calendar size={8} /> {new Date(date).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })}</span>}
     </div>
 );
 

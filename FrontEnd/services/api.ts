@@ -8,7 +8,7 @@ const BACKEND_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'https:/
 // --- UTILITÁRIO DE MAPEAMENTO ---
 const extractAssetFromObject = (key: string, data: any): Asset | null => {
     if (!data || typeof data !== 'object') return null;
-    
+
     const ticker = data.symbol || data.ticker || data.s || data.symbol_display;
     if (!ticker) return null;
 
@@ -61,16 +61,16 @@ const EMPTY_MARKET_SUMMARY: MarketSummary = {
     mood: { score: 0.2, label: 'Neutro', drivers: [] },
     blocks: {
         headline: [],
-        treasuries: [],  
-        br_rf: [],       
-        br_setores: [],  
-        us_setores: [],  
+        treasuries: [],
+        br_rf: [],
+        br_setores: [],
+        us_setores: [],
         comparativos: [],
-        fatores: [],     
-        fx: [],          
-        commodities: [], 
-        crypto: [],      
-        futuros: [],     
+        fatores: [],
+        fx: [],
+        commodities: [],
+        crypto: [],
+        futuros: [],
         risk_indexes: []
     }
 };
@@ -83,10 +83,10 @@ export const getMarketSummary = async (): Promise<MarketSummary | null> => {
 
         const allExtractedAssets: Asset[] = [];
         const seenTickers = new Set<string>();
-        
+
         const deepSearch = (obj: any, parentKey: string = '') => {
             if (!obj || typeof obj !== 'object') return;
-            
+
             if ((obj.symbol || obj.ticker) && (obj.price !== undefined || obj.last !== undefined || obj.regularMarketPrice !== undefined)) {
                 const asset = extractAssetFromObject(parentKey, obj);
                 if (asset && !seenTickers.has(asset.ticker)) {
@@ -106,7 +106,7 @@ export const getMarketSummary = async (): Promise<MarketSummary | null> => {
 
         const blocks = {
             headline: allExtractedAssets.filter(a => [
-                '^BVSP', '^GSPC', 'RSP', '^IXIC', '^NDX', '^DJI', '^RUT', 'DX-F', '^N225', 'DX-Y.NYB', 
+                '^BVSP', '^GSPC', 'RSP', '^IXIC', '^NDX', '^DJI', '^RUT', 'DX-F', '^N225', 'DX-Y.NYB',
                 '^STOXX50E', '^FTSE', '^STOXX', 'DAX', '^GDAXI', 'JPXGY', '^HSI', '000001.SS', '^NSEI', 'ESG1N.AS'
             ].includes(a.ticker)),
             treasuries: allExtractedAssets.filter(a => (a.ticker.startsWith('^') || a.ticker.includes('US')) && (a.ticker.includes('VX') || a.ticker.includes('TNX') || a.ticker.includes('TYX') || a.ticker.includes('02Y') || a.ticker.includes('IRX') || a.ticker.includes('FVX'))),
@@ -140,7 +140,7 @@ export const getFedRadar = async (): Promise<FedData | null> => {
     try {
         const response = await fetch(`${BACKEND_BASE_URL}/api/radar-fed`);
         return await response.json();
-    } catch (error) { 
+    } catch (error) {
         return null;
     }
 };
@@ -150,10 +150,10 @@ export const getNews = async (): Promise<{ items: NewsItem[], isLive: boolean }>
         const response = await fetch(`${BACKEND_BASE_URL}/api/news`);
         const json = await response.json();
         const rawItems = Array.isArray(json) ? json : (json.items || []);
-        
+
         const mappedItems: NewsItem[] = rawItems.map((item: any) => ({
             id: item.id || item.guid || Math.random().toString(36).substr(2, 9),
-            time: item.time || (item.timestamp ? new Date(item.timestamp * 1000).toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}) : '--:--'),
+            time: item.time || (item.timestamp ? new Date(item.timestamp * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--'),
             timestamp: item.timestamp || Date.now(),
             source: item.source || 'Bloomberg',
             headline: item.headline || item.title || item.text || item.summary || 'Sem Manchete',
@@ -161,10 +161,10 @@ export const getNews = async (): Promise<{ items: NewsItem[], isLive: boolean }>
             category: item.category || item.topic || 'Mercados',
             sentiment: item.sentiment || 'neutral'
         }));
-        
+
         return { items: mappedItems, isLive: mappedItems.length > 0 };
-    } catch (e) { 
-        return { items: [], isLive: false }; 
+    } catch (e) {
+        return { items: [], isLive: false };
     }
 };
 
@@ -182,7 +182,7 @@ export const getMorningCall = async (): Promise<MorningCallData | null> => {
     try {
         const response = await fetch(`${BACKEND_BASE_URL}/api/morning-call`);
         return await response.json();
-    } catch (e) { 
+    } catch (e) {
         return null;
     }
 };
@@ -240,12 +240,12 @@ export const fetchAllIndicatorsMetadata = async (): Promise<MacroIndicator[]> =>
         const response = await fetch(url);
         if (response.ok) {
             const json = await response.json();
-            const rawData = json.data || json; 
+            const rawData = json.data || json;
             if (Array.isArray(rawData) && rawData.length > 0) {
                 return mapApiMetadata(rawData);
             }
         }
-    } catch (error) {}
+    } catch (error) { }
 
     // 2. Tenta Supabase (Metadata)
     try {
@@ -259,7 +259,7 @@ export const fetchAllIndicatorsMetadata = async (): Promise<MacroIndicator[]> =>
             return data
                 .filter((item: any) => item.code !== null && item.code !== undefined) // GUARD
                 .map((item: any) => ({
-                    label: item.display_name || item.name, 
+                    label: item.display_name || item.name,
                     code: item.code,
                     defaultView: item.default_view || 'MENSAL',
                     allowedViews: item.allowed_views || ['MENSAL'],
@@ -269,54 +269,54 @@ export const fetchAllIndicatorsMetadata = async (): Promise<MacroIndicator[]> =>
                     frequency: item.frequency
                 })).sort((a: any, b: any) => a.label.localeCompare(b.label));
         }
-    } catch (e) {}
+    } catch (e) { }
 
-    return MENU_STRUCTURE.flatMap(c => c.items.map(i => ({...i, category: c.category})));
+    return MENU_STRUCTURE.flatMap(c => c.items.map(i => ({ ...i, category: c.category })));
 };
 
 export async function fetchIndicatorData(code: number, viewType: string) {
-  // CRITICAL GUARD: Ensure code is valid.
-  const numericCode = Number(code);
-  
-  if (code === undefined || code === null || isNaN(numericCode)) {
-      console.warn("fetchIndicatorData aborted: invalid code", code);
-      return [];
-  }
+    // CRITICAL GUARD: Ensure code is valid.
+    const numericCode = Number(code);
 
-  // 1. API Python (Cache/Legacy)
-  try {
-      const url = `${BACKEND_BASE_URL}/api/indicadores?code=${numericCode}&view_type=${viewType}`;
-      const response = await fetch(url);
-      if (response.ok) {
-          const json = await response.json();
-          if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-              return mapApiData(json.data);
-          }
-      }
-  } catch (e) {}
+    if (code === undefined || code === null || isNaN(numericCode)) {
+        console.warn("fetchIndicatorData aborted: invalid code", code);
+        return [];
+    }
 
-  // 2. Supabase VIEW (Primary Source)
-  try {
-      const { data, error } = await supabase
-          .from('view_dashboard_v2')
-          .select('*')
-          .eq('series_code', numericCode)
-          .order('date', { ascending: true })
-          .limit(5000); 
+    // 1. API Python (Cache/Legacy)
+    try {
+        const url = `${BACKEND_BASE_URL}/api/indicadores?code=${numericCode}&view_type=${viewType}`;
+        const response = await fetch(url);
+        if (response.ok) {
+            const json = await response.json();
+            if (json.data && Array.isArray(json.data) && json.data.length > 0) {
+                return mapApiData(json.data);
+            }
+        }
+    } catch (e) { }
 
-      if (error) {
-          console.error("Erro Supabase (view_dashboard_v2):", error.message);
-          return [];
-      }
+    // 2. Supabase VIEW (Primary Source)
+    try {
+        const { data, error } = await supabase
+            .from('economic_data')
+            .select('*, three_month_annualized, six_month_annualized')
+            .eq('series_code', numericCode)
+            .order('date', { ascending: true })
+            .limit(5000);
 
-      if (data && data.length > 0) {
-          return mapSupabaseViewData(data);
-      }
-  } catch (e) {
-      console.error("Exceção no fetchIndicatorData:", e);
-  }
+        if (error) {
+            console.error("Erro Supabase (view_dashboard_v2):", error.message);
+            return [];
+        }
 
-  return [];
+        if (data && data.length > 0) {
+            return mapSupabaseViewData(data);
+        }
+    } catch (e) {
+        console.error("Exceção no fetchIndicatorData:", e);
+    }
+
+    return [];
 }
 
 // --- RECESSION HANDLING (NOVO) ---
@@ -352,10 +352,10 @@ export const getRecessionClusters = (data: any[]): RecessionRange[] => {
 
     for (let i = 1; i < data.length; i++) {
         const currentDate = new Date(data[i].date);
-        
+
         // Verifica se a diferença é maior que ~35 dias (permitindo pequena margem para meses longos/curtos)
         const diffTime = Math.abs(currentDate.getTime() - prevDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
         if (diffDays > 35) {
             // Fim do cluster anterior
@@ -366,7 +366,7 @@ export const getRecessionClusters = (data: any[]): RecessionRange[] => {
             // Novo cluster começa
             currentStart = data[i].date;
         }
-        
+
         prevDate = currentDate;
     }
 
@@ -411,19 +411,29 @@ export const fetchScatterData = async (xId: number, yId: number, view: 'mensal' 
 const mapSupabaseViewData = (data: any[]) => {
     return data.map((d: any) => {
         const dateStr = d.date ? String(d.date).split('T')[0] : new Date().toISOString().split('T')[0];
+
+        // Helper to safely parse float
+        const pFloat = (val: any) => {
+            if (val === null || val === undefined) return null;
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? null : parsed;
+        };
+
         return {
             date: dateStr,
-            series_code: d.series_code || 0,
-            value: parseFloat(d.value ?? d.valor ?? 0),
-            mom: d.mom ? parseFloat(d.mom) : null,
-            yoy: d.yoy ? parseFloat(d.yoy) : null,
-            acum_3m: d.acum_3m ? parseFloat(d.acum_3m) : null,
-            acum_6m: d.acum_6m ? parseFloat(d.acum_6m) : null,
-            acum_12m: d.acum_12m ? parseFloat(d.acum_12m) : null,
-            base_100: d.base_100 ? parseFloat(d.base_100) : null,
-            saar_3m: d.saar_3m ? parseFloat(d.saar_3m) : null,
-            gap_hist: d.gap_hist ? parseFloat(d.gap_hist) : null,
-            z_score_3m: d.z_score_3m ? parseFloat(d.z_score_3m) : null,
+            series_code: d.series_code || d.code || 0,
+            value: pFloat(d.value ?? d.valor),
+            mom: pFloat(d.mom),
+            yoy: pFloat(d.yoy),
+            acum_3m: pFloat(d.acum_3m),
+            acum_6m: pFloat(d.acum_6m),
+            acum_12m: pFloat(d.acum_12m),
+            base_100: pFloat(d.base_100),
+            saar_3m: pFloat(d.saar_3m),
+            gap_hist: pFloat(d.gap_hist),
+            z_score_3m: pFloat(d.z_score_3m),
+            three_month_annualized: pFloat(d.three_month_annualized),
+            six_month_annualized: pFloat(d.six_month_annualized),
             display_name: d.display_name,
             color: d.color,
             unit: d.unit
@@ -455,12 +465,18 @@ const mapApiData = (data: any[]) => {
         const rawDate = d.date || d.data || new Date().toISOString();
         const dateStr = String(rawDate).includes('T') ? String(rawDate).split('T')[0] : String(rawDate);
         return {
-            date: dateStr, 
-            series_code: d.codigo || 0,
+            date: dateStr,
+            series_code: d.series_code || d.codigo || 0,
             value: parseFloat(d.value ?? d.valor ?? 0),
             mom: d.mom ? parseFloat(d.mom) : null,
             yoy: d.yoy ? parseFloat(d.yoy) : null,
-            // ... map other fields if necessary
+            acum_12m: d.acum_12m ? parseFloat(d.acum_12m) : null,
+            acum_3m: d.acum_3m ? parseFloat(d.acum_3m) : null,
+            acum_6m: d.acum_6m ? parseFloat(d.acum_6m) : null,
+            three_month_annualized: d.three_month_annualized ? parseFloat(d.three_month_annualized) : null,
+            six_month_annualized: d.six_month_annualized ? parseFloat(d.six_month_annualized) : null,
+            unit: d.unit,
+            display_name: d.display_name
         };
     }).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
 };

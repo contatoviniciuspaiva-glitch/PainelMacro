@@ -21,7 +21,7 @@ export interface SeriesConfig {
     labelColor?: string;
     labelFontWeight?: 'normal' | 'bold';
     visible?: boolean;
-    
+
     // --- CAMPOS DE CÁLCULO ---
     isCalculated?: boolean;
     formula?: string; // Sintaxe: "#{seriesId} + 2"
@@ -62,7 +62,7 @@ export interface WidgetConfig {
     seasShowAverage?: boolean;
     seasLookbackYears?: number;
     seasUseHistoricalAvg?: boolean;
-    seasNormalize?: boolean; 
+    seasNormalize?: boolean;
     seasYearConfig?: Record<number, YearConfig>; // Configuração específica por ano
 }
 
@@ -100,7 +100,7 @@ const MonthlyHeatmap = ({ data }: { data: { month: number; positiveCount: number
                 const winRate = stat.totalCount > 0 ? (stat.positiveCount / stat.totalCount) * 100 : 0;
                 let bgColor = '#27272a';
                 if (winRate > 50) {
-                    const intensity = (winRate - 50) / 50; 
+                    const intensity = (winRate - 50) / 50;
                     bgColor = `rgba(16, 185, 129, ${0.2 + intensity * 0.6})`;
                 } else if (winRate < 50) {
                     const intensity = (50 - winRate) / 50;
@@ -160,7 +160,7 @@ const evaluateFormula = (formula: string, date: string, dataMap: Map<string, any
     try {
         let expression = formula;
         const matches = formula.match(/#\{([^}]+)\}/g);
-        
+
         if (!matches) return null;
 
         let hasData = true;
@@ -168,11 +168,11 @@ const evaluateFormula = (formula: string, date: string, dataMap: Map<string, any
         for (const match of matches) {
             const seriesId = match.replace('#{', '').replace('}', '');
             const seriesData = dataMap.get(seriesId);
-            
+
             if (!seriesData) { hasData = false; break; }
 
             const point = seriesData.find((d: any) => d.date === date);
-            
+
             if (!point || point.value === undefined || point.value === null) {
                 hasData = false;
                 break;
@@ -184,7 +184,7 @@ const evaluateFormula = (formula: string, date: string, dataMap: Map<string, any
         if (!hasData) return null;
 
         const result = new Function('return ' + expression)();
-        
+
         if (typeof result === 'number' && isFinite(result)) {
             return result;
         }
@@ -215,21 +215,21 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
         const currentYear = new Date().getFullYear();
         const lookback = config.seasLookbackYears || 5;
         const isNormalized = config.seasNormalize ?? false;
-        
+
         const mainSeries = config.series[0];
         const viewMode = mainSeries?.viewMode || 'value';
-        const activeField = ['mom', 'yoy', '12m'].includes(viewMode) ? 
+        const activeField = ['mom', 'yoy', '12m'].includes(viewMode) ?
             (viewMode === '12m' ? 'acum_12m' : viewMode) : 'value';
-        
+
         const isCaged = Number(mainSeries?.indicator?.code) === 28763;
 
         rawData.forEach(item => {
             const val = item[activeField];
             if (!item || !item.date || val === undefined || val === null) return;
 
-            const parts = item.date.split('-'); 
+            const parts = item.date.split('-');
             if (parts.length < 3) return;
-            
+
             const year = parseInt(parts[0]);
             const month = parseInt(parts[1]) - 1;
             const day = parseInt(parts[2]);
@@ -237,9 +237,9 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
             if (isNaN(year) || isNaN(month) || isNaN(day)) return;
 
             const normDate = `2000-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            
+
             if (!yearsMap.has(year)) yearsMap.set(year, []);
-            
+
             yearsMap.get(year)!.push({
                 normDate,
                 value: Number(val),
@@ -249,11 +249,11 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
         });
 
         const years = Array.from(yearsMap.keys()).sort((a, b) => b - a);
-        
+
         const seriesList: any[] = [];
         const avgAccumulatorByMonth: { sum: number, count: number }[] = Array(12).fill(null).map(() => ({ sum: 0, count: 0 }));
-        const avgAccumulatorByDate: Record<string, { sum: number, count: number }> = {}; 
-        
+        const avgAccumulatorByDate: Record<string, { sum: number, count: number }> = {};
+
         const monthStats = Array(12).fill(0).map(() => ({ positiveCount: 0, totalCount: 0 }));
 
         years.forEach(year => {
@@ -276,7 +276,7 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
                         val = p.value;
                     }
                 }
-                
+
                 const isHistoricalEligible = config.seasUseHistoricalAvg ? (year !== currentYear) : (year !== currentYear && year >= currentYear - lookback);
                 if (isHistoricalEligible) {
                     if (!avgAccumulatorByDate[p.normDate]) avgAccumulatorByDate[p.normDate] = { sum: 0, count: 0 };
@@ -295,12 +295,12 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
             for (let m = 0; m < 12; m++) {
                 const monthPoints = points.filter(p => p.month === m);
                 if (monthPoints.length > 0) {
-                    const close = monthPoints[monthPoints.length - 1].value; 
+                    const close = monthPoints[monthPoints.length - 1].value;
                     let returnVal = 0;
-                    
+
                     if (activeField === 'value') {
                         if (prevMonthVal !== 0) {
-                            returnVal = close - prevMonthVal; 
+                            returnVal = close - prevMonthVal;
                         }
                     } else {
                         returnVal = close;
@@ -308,7 +308,7 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
 
                     if (returnVal > 0) monthStats[m].positiveCount++;
                     monthStats[m].totalCount++;
-                    
+
                     prevMonthVal = close;
                 }
             }
@@ -316,7 +316,7 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
             // Create ECharts Series
             const isCurrent = year === currentYear;
             const yearCfg = config.seasYearConfig?.[year];
-            
+
             let isVisible = false;
             if (yearCfg && yearCfg.visible !== undefined) {
                 isVisible = yearCfg.visible;
@@ -341,7 +341,7 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
                         color
                     },
                     z,
-                    silent: !isCurrent && !yearCfg?.color 
+                    silent: !isCurrent && !yearCfg?.color
                 });
             }
         });
@@ -367,10 +367,10 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
 
         const finalMonthlyStats = monthStats.map((stat, idx) => {
             const currentAvg = avgAccumulatorByMonth[idx].count > 0 ? avgAccumulatorByMonth[idx].sum / avgAccumulatorByMonth[idx].count : 0;
-            const prevIdx = idx === 0 ? 11 : idx - 1; 
-            
+            const prevIdx = idx === 0 ? 11 : idx - 1;
+
             let trend: 'up' | 'down' | 'flat' = 'flat';
-            
+
             if (idx > 0 && avgAccumulatorByMonth[prevIdx].count > 0 && avgAccumulatorByMonth[idx].count > 0) {
                 const prevAvg = avgAccumulatorByMonth[prevIdx].sum / avgAccumulatorByMonth[prevIdx].count;
                 if (currentAvg > prevAvg) trend = 'up';
@@ -394,7 +394,7 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
         // Se algum desses anos tem recessão, projeta a data normalizada em 2000.
         let markAreaData: any[] = [];
         if (config.showRecessions && recessionData.length > 0) {
-            
+
             // 1. Identificar anos visíveis
             const visibleYears = years.filter(y => {
                 const yearCfg = config.seasYearConfig?.[y];
@@ -407,7 +407,7 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
                 recessionData.forEach(r => {
                     const rStart = new Date(r.start);
                     const rEnd = new Date(r.end);
-                    
+
                     const yearStart = new Date(year, 0, 1);
                     const yearEnd = new Date(year, 11, 31);
 
@@ -418,9 +418,9 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
                         const effEnd = rEnd > yearEnd ? yearEnd : rEnd;
 
                         // Normaliza para o ano 2000 (base do gráfico)
-                        const normStart = `2000-${String(effStart.getMonth()+1).padStart(2,'0')}-${String(effStart.getDate()).padStart(2,'0')}`;
-                        const normEnd = `2000-${String(effEnd.getMonth()+1).padStart(2,'0')}-${String(effEnd.getDate()).padStart(2,'0')}`;
-                        
+                        const normStart = `2000-${String(effStart.getMonth() + 1).padStart(2, '0')}-${String(effStart.getDate()).padStart(2, '0')}`;
+                        const normEnd = `2000-${String(effEnd.getMonth() + 1).padStart(2, '0')}-${String(effEnd.getDate()).padStart(2, '0')}`;
+
                         markAreaData.push([{ xAxis: normStart }, { xAxis: normEnd }]);
                     }
                 });
@@ -435,14 +435,14 @@ const getSeasonalityChartOptions = (rawData: any[], config: WidgetConfig, recess
     }
 };
 
-export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({ 
+export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
     config, recessionData, groupName, onRemove, onMaximize, onEdit, onConfigChange,
     className, style, onMouseDown, onMouseUp, onTouchEnd
 }) => {
     const chartRef = useRef<HTMLDivElement>(null);
     const chartInstance = useRef<echarts.ECharts | null>(null);
     const [loading, setLoading] = useState(true);
-    
+
     // --- SEASONALITY STATE ---
     const [showHeatmap, setShowHeatmap] = useState(false);
     const [monthlyReturns, setMonthlyReturns] = useState<{ month: number; positiveCount: number; totalCount: number }[] | null>(null);
@@ -451,7 +451,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
     const [seasUseHistoricalAvg, setSeasUseHistoricalAvg] = useState(config.seasUseHistoricalAvg ?? false);
     const [seasLookbackYears, setSeasLookbackYears] = useState(config.seasLookbackYears ?? 5);
     const [seasNormalize, setSeasNormalize] = useState(config.seasNormalize ?? false);
-    
+
     const [localYearConfig, setLocalYearConfig] = useState<Record<number, YearConfig>>(config.seasYearConfig || {});
     const [availableYears, setAvailableYears] = useState<number[]>([]);
     const [showYearSettings, setShowYearSettings] = useState(false);
@@ -465,7 +465,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
             setSeasNormalize(config.seasNormalize ?? false);
             setLocalYearConfig(config.seasYearConfig || {});
         }
-    }, [config.chartType, config]); 
+    }, [config.chartType, config]);
 
     useEffect(() => {
         if (config.seasYearConfig) {
@@ -479,7 +479,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
             [year]: { ...(localYearConfig[year] || { visible: true }), ...changes }
         };
         setLocalYearConfig(newYearConfig);
-        
+
         if (onConfigChange) {
             onConfigChange({
                 ...config,
@@ -505,16 +505,16 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
     useEffect(() => {
         if (!chartRef.current) return;
-        
+
         if (chartInstance.current && !chartInstance.current.isDisposed()) {
             chartInstance.current.dispose();
         }
-        
+
         const chart = echarts.init(chartRef.current, 'dark', { renderer: 'canvas' });
         chartInstance.current = chart;
         if (groupName) chart.group = groupName;
 
-        let isMounted = true; 
+        let isMounted = true;
 
         const load = async () => {
             setLoading(true);
@@ -524,7 +524,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                 // --- SEASONALITY LOGIC ---
                 if (config.chartType === 'seasonality') {
                     // ... (Seasonality logic remains same)
-                    const mainSeries = config.series[0]; 
+                    const mainSeries = config.series[0];
                     if (!mainSeries) {
                         if (isMounted) setLoading(false);
                         return;
@@ -532,7 +532,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
                     const rawData = await fetchIndicatorData(mainSeries.indicator.code, 'mensal');
                     if (!isMounted || chart.isDisposed()) return;
-                    
+
                     const runtimeConfig = {
                         ...config,
                         seasShowRealLines,
@@ -545,44 +545,44 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                     };
 
                     const processed = getSeasonalityChartOptions(rawData, runtimeConfig, recessionData);
-                    
+
                     if (processed) {
                         setMonthlyReturns(processed.monthlyStats);
                         setAvailableYears(processed.availableYears);
-                        
+
                         const viewMode = mainSeries.viewMode;
                         let unit = config.series[0]?.indicator.unit || '';
                         const isCaged = Number(config.series[0]?.indicator.code) === 28763;
-                        
+
                         if (isCaged) {
-                             unit = 'k'; 
+                            unit = 'k';
                         } else if ((seasNormalize || viewMode === 'mom' || viewMode === 'yoy' || viewMode === '12m') && !isCaged) {
                             unit = '%';
                         }
-                        
+
                         const legendPos = config.legendPosition || 'top';
-                        const legendOption: any = { 
-                            show: true, 
-                            type: 'scroll', 
+                        const legendOption: any = {
+                            show: true,
+                            type: 'scroll',
                             textStyle: { color: '#a1a1aa', fontSize: 10 },
-                            pageIconColor: '#71717a', 
+                            pageIconColor: '#71717a',
                             pageTextStyle: { color: '#71717a' },
                             padding: 0
                         };
                         const gridOption: any = { top: 40, right: 20, bottom: 20, left: 40, containLabel: true };
 
-                        if (legendPos === 'top') { 
+                        if (legendPos === 'top') {
                             legendOption.top = 5; legendOption.left = 'center'; legendOption.orient = 'horizontal';
-                            gridOption.top = 50; 
-                        } else if (legendPos === 'bottom') { 
+                            gridOption.top = 50;
+                        } else if (legendPos === 'bottom') {
                             legendOption.bottom = 5; legendOption.left = 'center'; legendOption.orient = 'horizontal';
-                            gridOption.bottom = 50; 
-                        } else if (legendPos === 'left') { 
-                            legendOption.left = 5; legendOption.top = 'middle'; legendOption.orient = 'vertical'; 
-                            gridOption.left = 100; 
-                        } else if (legendPos === 'right') { 
-                            legendOption.right = 5; legendOption.top = 'middle'; legendOption.orient = 'vertical'; 
-                            gridOption.right = 100; 
+                            gridOption.bottom = 50;
+                        } else if (legendPos === 'left') {
+                            legendOption.left = 5; legendOption.top = 'middle'; legendOption.orient = 'vertical';
+                            gridOption.left = 100;
+                        } else if (legendPos === 'right') {
+                            legendOption.right = 5; legendOption.top = 'middle'; legendOption.orient = 'vertical';
+                            gridOption.right = 100;
                         }
 
                         const option = {
@@ -596,19 +596,19 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                 padding: 12,
                                 textStyle: { color: '#e4e4e7', fontSize: 11, fontFamily: 'monospace' },
                                 formatter: (params: any[]) => {
-                                    if(!params.length) return '';
-                                    const date = params[0].value[0]; 
+                                    if (!params.length) return '';
+                                    const date = params[0].value[0];
                                     const monthIdx = parseInt(date.split('-')[1]) - 1;
                                     const stats = processed.monthlyStats[monthIdx];
-                                    
+
                                     const isGrowth = stats.trend === 'up';
                                     const trendLabel = isGrowth ? 'Crescimento' : 'Contração';
                                     const trendColor = isGrowth ? '#10b981' : '#f43f5e';
                                     const winRate = stats.totalCount > 0 ? (stats.positiveCount / stats.totalCount) * 100 : 0;
-                                    
+
                                     const dateParts = date.split('-');
                                     const displayDate = `${dateParts[2]}/${dateParts[1]}`;
-                                    
+
                                     let html = `
                                         <div style="border-bottom:1px solid #27272a;padding-bottom:8px;margin-bottom:8px;">
                                             <div style="font-weight:bold;font-size:12px;margin-bottom:4px;color:${trendColor};text-transform:uppercase;">
@@ -620,11 +620,11 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                         </div>
                                         <div style="font-weight:bold;margin-bottom:4px;font-size:10px;color:#71717a">${displayDate}</div>
                                     `;
-                                    
+
                                     params.forEach(p => {
                                         const val = typeof p.value[1] === 'number' ? p.value[1] : 0;
                                         const formattedVal = val.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-                                        
+
                                         html += `<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:2px;">
                                             <span style="color:${p.color}">${p.seriesName}</span>
                                             <span style="font-weight:bold">${formattedVal}${unit}</span>
@@ -633,17 +633,17 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                     return html;
                                 }
                             },
-                            xAxis: { 
-                                type: 'time', 
-                                axisLine: { show: true, lineStyle: { color: '#27272a' } }, 
-                                splitLine: { show: false }, 
+                            xAxis: {
+                                type: 'time',
+                                axisLine: { show: true, lineStyle: { color: '#27272a' } },
+                                splitLine: { show: false },
                                 axisLabel: { color: '#71717a', fontSize: 10, formatter: '{MMM}' },
                                 min: '2000-01-01',
                                 max: '2000-12-31'
                             },
-                            yAxis: { 
-                                type: 'value', 
-                                axisLine: { show: false }, 
+                            yAxis: {
+                                type: 'value',
+                                axisLine: { show: false },
                                 splitLine: { show: config.showGrid, lineStyle: { color: '#27272a', width: 0.5 } },
                                 axisLabel: { color: '#71717a', fontSize: 10, formatter: `{value}${unit === '%' ? '%' : unit === 'k' ? 'k' : ''}` },
                                 scale: true,
@@ -657,17 +657,17 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             const targetSeries = option.series[0];
                             // @ts-ignore
                             targetSeries.markArea = {
-                                silent: true, 
-                                itemStyle: { color: THEME.recession }, 
-                                data: processed.markAreaData 
+                                silent: true,
+                                itemStyle: { color: THEME.recession },
+                                data: processed.markAreaData
                             };
                         }
-                        
+
                         if (!chart.isDisposed()) {
                             chart.setOption(option, true);
                         }
                     }
-                    
+
                     if (isMounted) setLoading(false);
                     return;
                 }
@@ -677,8 +677,8 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                     // Mapeia granularidade para o formato esperado pela API (mensal/anual)
                     const granularity = config.scatterGranularity === 'yearly' ? 'anual' : 'mensal';
                     const scatterData = await fetchScatterData(
-                        config.scatterXIndicator.code, 
-                        config.scatterYIndicator.code, 
+                        config.scatterXIndicator.code,
+                        config.scatterYIndicator.code,
                         granularity
                     );
 
@@ -686,12 +686,12 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
                     // Formato ECharts: [x, y, label/date]
                     const plotData = scatterData.map(d => [d.valor_x, d.valor_y, d.periodo]);
-                    
+
                     // Regressão Linear Simples
                     const xValues = plotData.map(d => d[0] as number);
                     const yValues = plotData.map(d => d[1] as number);
                     let regressionLine: any[] = [];
-                    
+
                     if (xValues.length > 1) {
                         const { slope, intercept } = calculateLinearRegression(xValues, yValues);
                         const minX = Math.min(...xValues);
@@ -717,53 +717,53 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                 return `<b>${d[2]}</b><br/>${config.scatterXIndicator?.label}: ${d[0].toFixed(2)}<br/>${config.scatterYIndicator?.label}: ${d[1].toFixed(2)}`;
                             }
                         },
-                        xAxis: { 
-                            type: 'value', 
-                            name: config.scatterXIndicator.label, 
-                            nameLocation: 'middle', 
-                            nameGap: 25, 
-                            scale: true, 
-                            axisLabel: { color: '#71717a', fontSize: 10 }, 
-                            splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine } }, 
-                            axisLine: { show: true, lineStyle: { color: '#27272a' } } 
+                        xAxis: {
+                            type: 'value',
+                            name: config.scatterXIndicator.label,
+                            nameLocation: 'middle',
+                            nameGap: 25,
+                            scale: true,
+                            axisLabel: { color: '#71717a', fontSize: 10 },
+                            splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine } },
+                            axisLine: { show: true, lineStyle: { color: '#27272a' } }
                         },
-                        yAxis: { 
-                            type: 'value', 
-                            name: config.scatterYIndicator.label, 
-                            scale: true, 
-                            axisLabel: { color: '#71717a', fontSize: 10 }, 
-                            splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine } }, 
-                            axisLine: { show: true, lineStyle: { color: '#27272a' } } 
+                        yAxis: {
+                            type: 'value',
+                            name: config.scatterYIndicator.label,
+                            scale: true,
+                            axisLabel: { color: '#71717a', fontSize: 10 },
+                            splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine } },
+                            axisLine: { show: true, lineStyle: { color: '#27272a' } }
                         },
                         series: [
-                            { 
-                                type: 'scatter', 
-                                name: 'Dispersão', 
-                                data: plotData, 
-                                symbolSize: config.scatterGranularity === 'yearly' ? 12 : 6, 
-                                itemStyle: { color: config.themeColor || '#10b981', opacity: 0.8, borderColor: '#fff', borderWidth: 1 }, 
-                                label: { 
-                                    show: true, 
-                                    formatter: (param: any) => { 
-                                        const label = param.value[2]; 
+                            {
+                                type: 'scatter',
+                                name: 'Dispersão',
+                                data: plotData,
+                                symbolSize: config.scatterGranularity === 'yearly' ? 12 : 6,
+                                itemStyle: { color: config.themeColor || '#10b981', opacity: 0.8, borderColor: '#fff', borderWidth: 1 },
+                                label: {
+                                    show: true,
+                                    formatter: (param: any) => {
+                                        const label = param.value[2];
                                         // Formatar data dependendo da granularidade
                                         if (config.scatterGranularity === 'yearly') return label.substring(0, 4);
                                         // Se for data completa YYYY-MM-DD
-                                        if (label.length >= 7) return label.substring(2, 7).replace('-','/');
+                                        if (label.length >= 7) return label.substring(2, 7).replace('-', '/');
                                         return label;
-                                    }, 
-                                    position: 'right', 
-                                    fontSize: 9, 
-                                    color: '#71717a' 
-                                } 
+                                    },
+                                    position: 'right',
+                                    fontSize: 9,
+                                    color: '#71717a'
+                                }
                             },
-                            { 
-                                type: 'line', 
-                                name: 'Tendência', 
-                                data: regressionLine, 
-                                showSymbol: false, 
-                                lineStyle: { type: 'dashed', color: '#fff', width: 1, opacity: 0.5 }, 
-                                tooltip: { show: false } 
+                            {
+                                type: 'line',
+                                name: 'Tendência',
+                                data: regressionLine,
+                                showSymbol: false,
+                                lineStyle: { type: 'dashed', color: '#fff', width: 1, opacity: 0.5 },
+                                tooltip: { show: false }
                             }
                         ]
                     };
@@ -771,7 +771,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                     if (chart && !chart.isDisposed()) {
                         chart.setOption(echartsOption, true);
                     }
-                    if(isMounted) setLoading(false);
+                    if (isMounted) setLoading(false);
                     return;
                 }
 
@@ -781,7 +781,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
                 const regularPromises = regularSeries.map(s => processSeriesData(s).then(data => ({ id: s.id, data })));
                 const regularResults = await Promise.all(regularPromises);
-                
+
                 if (!isMounted || chart.isDisposed()) return;
 
                 const dataMap = new Map<string, any[]>();
@@ -799,7 +799,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             return { date: d.date, value: val };
                         }).filter((d: any) => d.value !== null);
 
-                        dataMap.set(s.id, computedData); 
+                        dataMap.set(s.id, computedData);
                         return { id: s.id, data: computedData };
                     } catch (err) { return { id: s.id, data: [] }; }
                 });
@@ -843,7 +843,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         const { slope, intercept } = calculateLinearRegression(xValues, yValues);
                         const minX = Math.min(...xValues);
                         const maxX = Math.max(...xValues);
-                        regressionLine = [[minX, slope * minX + intercept],[maxX, slope * maxX + intercept]];
+                        regressionLine = [[minX, slope * minX + intercept], [maxX, slope * maxX + intercept]];
                     }
                     echartsOption = {
                         backgroundColor: 'transparent',
@@ -891,7 +891,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         const sIsPct = isPercentage(s);
                         const formatLabel = (val: number) => {
                             if (sIsPct) return `${val.toFixed(2)}%`;
-                            if (Math.abs(val) >= 1000) return `${(val/1000).toFixed(1)}k`;
+                            if (Math.abs(val) >= 1000) return `${(val / 1000).toFixed(1)}k`;
                             return val.toFixed(1);
                         };
                         const commonLabelStyle = { color: s.labelColor || '#fff', fontSize: s.labelFontSize || 11, fontWeight: 'bold', fontFamily: 'sans-serif' };
@@ -902,10 +902,10 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             data: data.map((d: any) => [d.date, d.value]),
                             smooth: s.smooth,
                             step: s.step ? 'start' : undefined,
-                            showSymbol: s.showLabels === 'all', 
+                            showSymbol: s.showLabels === 'all',
                             symbol: 'circle',
                             symbolSize: 4,
-                            clip: true, 
+                            clip: true,
                             lineStyle: { width: 1.5, type: s.lineStyle || 'solid', color: s.color },
                             itemStyle: { color: s.color },
                             label: { show: s.showLabels === 'all', position: chartType === 'bar' ? 'outside' : 'top', ...commonLabelStyle, formatter: (params: any) => formatLabel(params.value[1]) },
@@ -931,7 +931,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         if (s.showLabels === 'minmax' && !['pie', 'gauge', 'heatmap', 'treemap'].includes(config.chartType)) {
                             seriesOpt.markPoint = {
                                 symbol: 'circle',
-                                symbolSize: 1, 
+                                symbolSize: 1,
                                 label: { show: true, ...commonLabelStyle, color: '#fff', formatter: (params: any) => formatLabel(params.value) },
                                 data: [{ type: 'max', name: 'Máx' }, { type: 'min', name: 'Mín' }]
                             };
@@ -956,9 +956,9 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             min: config.leftAxisMin ?? undefined,
                             max: config.leftAxisMax ?? undefined,
                             splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine, width: 0.5 } },
-                            axisLabel: { 
+                            axisLabel: {
                                 color: '#71717a', fontSize: 10, fontFamily: 'monospace', margin: 10,
-                                formatter: (val: number) => isLeftAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val/1000).toFixed(0)}k` : val.toFixed(1))
+                                formatter: (val: number) => isLeftAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(1))
                             },
                             axisLine: { show: false },
                         }
@@ -970,9 +970,9 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             min: config.rightAxisMin ?? undefined,
                             max: config.rightAxisMax ?? undefined,
                             splitLine: { show: false, lineStyle: { color: 'transparent', width: 0 } },
-                            axisLabel: { 
+                            axisLabel: {
                                 color: '#71717a', fontSize: 10, fontFamily: 'monospace', margin: 10,
-                                formatter: (val: number) => isRightAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val/1000).toFixed(0)}k` : val.toFixed(1))
+                                formatter: (val: number) => isRightAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(1))
                             },
                             axisLine: { show: false },
                         });
@@ -1003,14 +1003,14 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         series: echartsSeries
                     };
                 }
-                
+
                 if (chart && !chart.isDisposed()) {
                     chart.setOption(echartsOption, true);
                 }
-            } catch (e) { console.error(e); } finally { if(isMounted) setLoading(false); }
+            } catch (e) { console.error(e); } finally { if (isMounted) setLoading(false); }
         };
         load();
-        
+
         const resizeObserver = new ResizeObserver(() => {
             window.requestAnimationFrame(() => {
                 if (chartInstance.current && !chartInstance.current.isDisposed()) {
@@ -1020,14 +1020,14 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                 }
             });
         });
-        
+
         if (chartRef.current) {
             resizeObserver.observe(chartRef.current);
         }
-        
-        return () => { 
+
+        return () => {
             isMounted = false;
-            resizeObserver.disconnect(); 
+            resizeObserver.disconnect();
             if (chartInstance.current && !chartInstance.current.isDisposed()) {
                 chartInstance.current.dispose();
             }
@@ -1045,14 +1045,14 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                     {config.chartType === 'seasonality' && (
                         <>
-                            <button 
+                            <button
                                 onClick={() => setShowYearSettings(!showYearSettings)}
                                 className={`p-1 rounded transition-colors mr-1 ${showYearSettings ? 'text-emerald-500 bg-emerald-500/10' : 'text-zinc-600 hover:text-zinc-400'}`}
                                 title="Configurar Anos"
                             >
                                 <Palette size={12} />
                             </button>
-                            <button 
+                            <button
                                 onClick={() => setShowHeatmap(!showHeatmap)}
                                 className={`p-1 rounded transition-colors mr-1 ${showHeatmap ? 'text-emerald-500 bg-emerald-500/10' : 'text-zinc-600 hover:text-zinc-400'}`}
                                 title="Heatmap de Retornos Mensais"
@@ -1061,19 +1061,45 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             </button>
                         </>
                     )}
-                    
+
                     <div className="p-1 text-zinc-600 cursor-move drag-handle hover:text-zinc-400 transition-colors" title="Arrastar"><GripHorizontal size={12} /></div>
-                    {onEdit && (<button onClick={onEdit} className="p-1 hover:bg-zinc-800 rounded text-zinc-500 hover:text-emerald-400 transition-colors" title="Editar"><Edit2 size={12} /></button>)}
-                    {onRemove && (<button onClick={onRemove} className="p-1 hover:bg-zinc-800 rounded text-zinc-500 hover:text-rose-500 transition-colors" title="Remover"><X size={12} /></button>)}
+                    {onEdit && (
+                        <button
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onEdit();
+                            }}
+                            className="p-1 hover:bg-zinc-800 rounded text-zinc-500 hover:text-emerald-400 transition-colors"
+                            title="Editar"
+                        >
+                            <Edit2 size={12} />
+                        </button>
+                    )}
+                    {onRemove && (
+                        <button
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onRemove();
+                            }}
+                            className="p-1 hover:bg-zinc-800 rounded text-zinc-500 hover:text-rose-500 transition-colors"
+                            title="Remover"
+                        >
+                            <X size={12} />
+                        </button>
+                    )}
                 </div>
             </div>
-            
+
             {/* PAINEL DE CONFIGURAÇÃO DE ANOS (SAZONALIDADE) */}
             {config.chartType === 'seasonality' && showYearSettings && (
                 <div className="absolute top-9 right-2 z-20 bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl p-3 w-56 animate-in slide-in-from-top-2 fade-in">
                     <div className="flex items-center justify-between mb-2 pb-2 border-b border-zinc-800">
                         <span className="text-[10px] font-bold text-zinc-400 uppercase">Personalizar Linhas</span>
-                        <button onClick={() => setShowYearSettings(false)} className="text-zinc-500 hover:text-white"><X size={12}/></button>
+                        <button onClick={() => setShowYearSettings(false)} className="text-zinc-500 hover:text-white"><X size={12} /></button>
                     </div>
                     <div className="max-h-60 overflow-y-auto custom-scrollbar space-y-1">
                         {availableYears.map(year => {
@@ -1081,7 +1107,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             return (
                                 <div key={year} className="flex items-center justify-between p-1 hover:bg-zinc-800 rounded">
                                     <div className="flex items-center gap-2">
-                                        <button 
+                                        <button
                                             onClick={() => handleYearConfigChange(year, { visible: !cfg.visible })}
                                             className={`p-1 rounded ${cfg.visible !== false ? 'text-zinc-300' : 'text-zinc-600'}`}
                                         >
@@ -1089,8 +1115,8 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                         </button>
                                         <span className={`text-[10px] font-mono ${cfg.visible !== false ? 'text-white' : 'text-zinc-600'}`}>{year}</span>
                                     </div>
-                                    <input 
-                                        type="color" 
+                                    <input
+                                        type="color"
                                         value={cfg.color || '#ffffff'}
                                         onChange={(e) => handleYearConfigChange(year, { color: e.target.value })}
                                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
@@ -1114,7 +1140,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             <span className="text-[10px] text-zinc-400 font-medium">Média</span>
                         </label>
                     </div>
-                    
+
                     <div className="flex items-center gap-3">
                         <label className="flex items-center gap-1.5 cursor-pointer" title="Normalizar para % (Base 0)">
                             <input type="checkbox" checked={seasNormalize} onChange={(e) => setSeasNormalize(e.target.checked)} className="accent-emerald-500 w-3 h-3 rounded" />
@@ -1123,15 +1149,15 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
                         <div className="flex items-center gap-1 bg-black rounded border border-zinc-800 px-1.5 py-0.5">
                             <span className="text-[9px] text-zinc-500 uppercase font-bold">Lookback:</span>
-                            <input 
-                                type="number" 
-                                value={seasLookbackYears} 
-                                onChange={(e) => setSeasLookbackYears(Math.max(1, parseInt(e.target.value)))} 
+                            <input
+                                type="number"
+                                value={seasLookbackYears}
+                                onChange={(e) => setSeasLookbackYears(Math.max(1, parseInt(e.target.value)))}
                                 className="w-8 bg-transparent text-[10px] text-white font-mono text-center outline-none"
                                 min="1"
                             />
                         </div>
-                        
+
                         {seasShowAverage && (
                             <label className="flex items-center gap-1.5 cursor-pointer animate-in fade-in zoom-in duration-200">
                                 <input type="checkbox" checked={seasUseHistoricalAvg} onChange={(e) => setSeasUseHistoricalAvg(e.target.checked)} className="accent-blue-500 w-3 h-3 rounded" />
@@ -1143,10 +1169,10 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
             )}
 
             {loading && <div className="absolute inset-0 z-0 flex items-center justify-center bg-[#121214]"><Activity className="animate-spin text-zinc-700" size={20} /></div>}
-            
+
             <div className="flex-1 w-full min-h-0 relative flex flex-col">
                 <div ref={chartRef} className="flex-1 w-full" />
-                
+
                 {config.chartType === 'seasonality' && showHeatmap && monthlyReturns && (
                     <div className="h-40 bg-[#0e0e10] border-t border-zinc-800 overflow-y-auto">
                         <MonthlyHeatmap data={monthlyReturns} />
