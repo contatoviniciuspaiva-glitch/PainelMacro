@@ -279,6 +279,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     const [searchMode, setSearchMode] = useState<'main' | 'compare'>('main');
     const [showWatchlist, setShowWatchlist] = useState(true);
     const [zoomRange, setZoomRange] = useState({ start: 0, end: 100 });
+    const [viewMode, setViewMode] = useState<'value' | 'mom' | 'yoy' | 'acum_12m'>('value');
 
     // Context Menu
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -418,8 +419,10 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
         const series: any[] = [];
 
-        // Main Series
-        const mainSeriesData = mainData.map(d => [d.time, d.value]);
+        // Main Series - use viewMode to select data field
+        const mainSeriesData = mainData
+            .filter(d => d[viewMode] !== undefined && d[viewMode] !== null && !isNaN(d[viewMode]))
+            .map(d => [d.time, viewMode === 'value' ? d.value : d[viewMode]]);
 
         if (chartType === 'bar') {
             series.push({
@@ -513,8 +516,8 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             grid: {
                 left: 10,
                 right: 70,
-                top: 80,
-                bottom: 50,
+                top: 60,
+                bottom: 30,
                 containLabel: true
             },
             xAxis: {
@@ -604,7 +607,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             ],
             series
         };
-    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings]);
+    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings, viewMode]);
 
     const lastValue = mainData.length > 0 ? mainData[mainData.length - 1].value : null;
     const firstValue = mainData.length > 0 ? mainData[0].value : null;
@@ -738,6 +741,29 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                     <div className="h-5 w-px bg-zinc-800" />
 
+                    {/* View Mode Dropdown */}
+                    <div className="relative">
+                        <select
+                            value={viewMode}
+                            onChange={(e) => setViewMode(e.target.value as any)}
+                            className="appearance-none bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-medium px-3 py-1.5 pr-7 rounded cursor-pointer hover:bg-zinc-800 focus:outline-none focus:border-emerald-500 transition-colors"
+                        >
+                            <option value="value">Padrão</option>
+                            {mainData.some(d => d.mom !== undefined && d.mom !== null) && (
+                                <option value="mom">MoM %</option>
+                            )}
+                            {mainData.some(d => d.yoy !== undefined && d.yoy !== null) && (
+                                <option value="yoy">YoY %</option>
+                            )}
+                            {mainData.some(d => d.acum_12m !== undefined && d.acum_12m !== null) && (
+                                <option value="acum_12m">Acum. 12M</option>
+                            )}
+                        </select>
+                        <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
+                    </div>
+
+                    <div className="h-5 w-px bg-zinc-800" />
+
                     {/* Compare */}
                     <button
                         onClick={() => { setSearchMode('compare'); setShowSearchModal(true); }}
@@ -804,19 +830,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         </div>
                     </div>
 
-                    {/* TOP-RIGHT: Current Value Badge */}
-                    {lastValue && (
-                        <div className="absolute top-[60px] right-2 z-10 pointer-events-none">
-                            <div className="flex flex-col items-end gap-1">
-                                <span className="px-2 py-0.5 rounded text-sm font-bold bg-blue-600/90 text-white">
-                                    {lastValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </span>
-                                <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${changePercent >= 0 ? 'bg-emerald-500/80 text-white' : 'bg-rose-500/80 text-white'}`}>
-                                    {changePercent >= 0 ? '+' : ''}{changePercent.toFixed(2)}%
-                                </span>
-                            </div>
-                        </div>
-                    )}
+
 
                     {/* Active Comparisons */}
                     {activeIndicators.length > 0 && (
