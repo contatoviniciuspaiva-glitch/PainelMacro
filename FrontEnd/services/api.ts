@@ -257,10 +257,10 @@ export const fetchAllIndicatorsMetadata = async (): Promise<MacroIndicator[]> =>
 
         if (data && data.length > 0) {
             return data
-                .filter((item: any) => item.code !== null && item.code !== undefined) // GUARD
+                .filter((item: any) => item.series_code !== null && item.series_code !== undefined) // GUARD
                 .map((item: any) => ({
                     label: item.display_name || item.name,
-                    code: item.code,
+                    code: item.series_code,  // Map series_code to code for frontend compatibility
                     defaultView: item.default_view || 'MENSAL',
                     allowedViews: item.allowed_views || ['MENSAL'],
                     unit: item.unit || '',

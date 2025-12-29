@@ -108,6 +108,10 @@ SERIES_CONFIG = [
     {'code': 22865, 'name': 'Inv. Direto no Exterior', 'cat': 'Externo', 'type': 'usd_flow', 'def_view': 'acum_12m', 'scale': 1, 'suffix': 'Mi US$', 'color': '#546E7A'},
     {'code': 3546, 'name': 'Reservas Internacionais', 'cat': 'Externo', 'type': 'currency', 'def_view': 'value', 'scale': 1, 'suffix': 'Mi US$', 'color': '#546E7A'},
 
+    # --- CÂMBIO ---
+    {'code': 3696, 'name': 'Dólar (Fechamento)', 'cat': 'Câmbio', 'type': 'currency', 'def_view': 'value', 'color': '#00E396'},
+    {'code': 3698, 'name': 'Dólar (Média)', 'cat': 'Câmbio', 'type': 'currency', 'def_view': 'yoy', 'color': '#00E396'},
+
     # --- INDICADORES CÁLCULADOS POR CÓDIGO ---
     {'code': 43399, 'name': 'Média dos Núcleos IPCA', 'cat': 'Inflação', 'type': 'percent', 'def_view': 'value', 'color': '#775DD0'},
     {'code': 99003, 'name': 'Transações Correntes + IDP (Gap)', 'cat': 'Externo', 'type': 'usd_flow', 'def_view': 'acum_12m', 'scale': 1, 'suffix': 'Mi US$', 'color': '#546E7A'},
