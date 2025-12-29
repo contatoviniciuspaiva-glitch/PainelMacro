@@ -520,14 +520,28 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             xAxis: {
                 type: 'time',
                 axisLine: { lineStyle: { color: '#27272a' } },
-                axisTick: { show: false },
+                axisTick: { show: true, lineStyle: { color: '#27272a' } },
                 axisLabel: {
                     color: chartSettings.textColor,
                     fontSize: 11,
                     fontFamily: 'Inter, system-ui',
                     formatter: (value: number) => {
                         const d = new Date(value);
-                        return d.getFullYear().toString();
+                        // Calculate visible range to determine label format
+                        const visibleRangePercent = zoomRange.end - zoomRange.start;
+                        if (visibleRangePercent <= 5) {
+                            // Very zoomed in: show day/month
+                            return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+                        } else if (visibleRangePercent <= 15) {
+                            // Zoomed in: show month/year
+                            return d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
+                        } else if (visibleRangePercent <= 40) {
+                            // Medium zoom: show month abbreviated and year
+                            return d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
+                        } else {
+                            // Zoomed out: show only year
+                            return d.getFullYear().toString();
+                        }
                     }
                 },
                 splitLine: { show: false }
@@ -566,16 +580,17 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     xAxisIndex: 0,
                     start: zoomRange.start,
                     end: zoomRange.end,
-                    minValueSpan: 30 * 24 * 3600 * 1000,
+                    minValueSpan: 7 * 24 * 3600 * 1000, // Minimum 1 week
                     zoomOnMouseWheel: true,
-                    moveOnMouseMove: true,
+                    moveOnMouseMove: false,
                     moveOnMouseWheel: false
                 },
                 {
                     type: 'inside',
                     yAxisIndex: 0,
                     zoomOnMouseWheel: false,
-                    moveOnMouseMove: false
+                    moveOnMouseMove: false,
+                    orient: 'vertical'
                 },
                 {
                     type: 'slider',
@@ -595,6 +610,20 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         areaStyle: { color: '#18181b' }
                     },
                     brushSelect: false
+                },
+                {
+                    type: 'slider',
+                    yAxisIndex: 0,
+                    show: true,
+                    width: 20,
+                    right: 5,
+                    start: 0,
+                    end: 100,
+                    backgroundColor: '#0c0c0e',
+                    fillerColor: 'rgba(16, 185, 129, 0.15)',
+                    borderColor: '#27272a',
+                    handleStyle: { color: '#10b981', borderColor: '#10b981' },
+                    textStyle: { show: false }
                 }
             ],
             series
@@ -643,8 +672,8 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         onClick={() => setSelectedTool(tool.id)}
                         title={tool.label}
                         className={`w-9 h-9 flex items-center justify-center rounded transition-colors ${selectedTool === tool.id
-                                ? 'bg-emerald-500/20 text-emerald-500'
-                                : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                            ? 'bg-emerald-500/20 text-emerald-500'
+                            : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
                             }`}
                     >
                         <tool.icon size={18} />
@@ -695,8 +724,8 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                                 key={tf.label}
                                 onClick={() => applyTimeframe(tf.label)}
                                 className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${selectedTimeframe === tf.label
-                                        ? 'bg-emerald-500/20 text-emerald-500'
-                                        : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                                    ? 'bg-emerald-500/20 text-emerald-500'
+                                    : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
                                     }`}
                             >
                                 {tf.label}
@@ -773,17 +802,15 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     style={{ backgroundColor: chartSettings.bgColor }}
                     onContextMenu={handleContextMenu}
                 >
-                    {/* Symbol Name Overlay */}
-                    {chartSettings.showWatermark && (
-                        <div className="absolute top-4 left-4 z-10 pointer-events-none">
-                            <div className="text-4xl font-bold text-zinc-700/30 tracking-tight">
-                                {selectedIndicator?.label?.split(' ')[0] || 'ATIVO'}
-                            </div>
-                            <div className="text-sm text-zinc-700/30 mt-1">
-                                {selectedIndicator?.label || ''}
-                            </div>
+                    {/* Symbol Name Overlay - Indicator Name Watermark */}
+                    <div className="absolute top-4 left-4 z-10 pointer-events-none select-none">
+                        <div className="text-5xl font-black text-zinc-600/20 tracking-tight uppercase leading-none">
+                            {selectedIndicator?.label || 'INDICADOR'}
                         </div>
-                    )}
+                        <div className="text-lg text-zinc-600/20 mt-2 font-medium">
+                            {selectedIndicator?.category || ''}
+                        </div>
+                    </div>
 
                     {/* Price Labels */}
                     {lastValue && (
