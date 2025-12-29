@@ -338,7 +338,14 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 .sort((a: any, b: any) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
             setMainData(formattedData);
-            applyTimeframe('Max', formattedData);
+
+            // Default Zoom to Year 2000
+            const startDate2000 = new Date('2000-01-01');
+            const startIndex = formattedData.findIndex((d: any) => new Date(d.time) >= startDate2000);
+            const startPercent = startIndex > 0 ? (startIndex / formattedData.length) * 100 : 0;
+
+            setZoomRange({ start: startPercent, end: 100 });
+            // applyTimeframe('Max', formattedData); // Removed to respect custom zoom
         } catch (e) {
             console.error(e);
         } finally {
@@ -395,7 +402,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             if (viewMode !== 'value') {
                 const supportsViewMode = formattedData.some((d: any) => d[viewMode] !== undefined && d[viewMode] !== null);
                 if (!supportsViewMode) {
-                    alert(`⚠️ O indicador "${indicator.label}" não suporta a visualização "${viewMode === 'mom' ? 'MoM %' : viewMode === 'yoy' ? 'YoY %' : 'Acum. 12M'}" do indicador principal.\n\nO indicador será adicionado com valores absolutos.`);
+                    alert(`⚠️ Incompatibilidade de Visualização\n\nO indicador "${indicator.label}" não possui dados para a visualização atual ("${viewMode === 'mom' ? 'MoM %' : viewMode === 'yoy' ? 'YoY %' : 'Acum. 12M'}").\n\nEle será adicionado em uma NOVA ESCALA (Eixo Esquerdo) exibindo seus valores absolutos.`);
                 }
             }
 
@@ -488,8 +495,14 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     // ========================================================================
 
     const chartOptions = useMemo(() => {
-        if (mainData.length === 0) return {};
+        // Determine if left axis (secondary) is needed
+        const hasSecondarySeries = activeIndicators.some(ai => {
+            if (viewMode === 'value') return true; // Always separate raw values
+            const hasViewData = ai.data.some((d: any) => d[viewMode] !== undefined && d[viewMode] !== null);
+            return !hasViewData;
+        });
 
+        if (mainData.length === 0) return {};
         const series: any[] = [];
 
         // Main Series - use viewMode to select data field
@@ -533,17 +546,33 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
         // Comparison Series - use viewMode when available
         activeIndicators.forEach(ai => {
-            const comparisonData = ai.data
-                .filter((d: any) => {
-                    if (viewMode === 'value') return d.value !== undefined;
-                    return d[viewMode] !== undefined && d[viewMode] !== null;
-                })
-                .map((d: any) => [d.time, viewMode === 'value' ? d.value : (d[viewMode] ?? d.value)]);
+            // Check compatibility with current viewMode (Value always goes to secondary for safety)
+            const supportsViewMode = viewMode !== 'value' && ai.data.some((d: any) => d[viewMode] !== undefined && d[viewMode] !== null);
+
+            let comparisonData;
+            let axisIndex;
+
+            if (supportsViewMode) {
+                // Compatible: Use viewMode data and SHARE Main Axis (Right - Index 0)
+                comparisonData = ai.data
+                    .filter((d: any) => {
+                        if (viewMode === 'value') return d.value !== undefined;
+                        return d[viewMode] !== undefined && d[viewMode] !== null;
+                    })
+                    .map((d: any) => [d.time, viewMode === 'value' ? d.value : d[viewMode]]);
+                axisIndex = 0;
+            } else {
+                // Incompatible: Use RAW value and NEW Axis (Left - Index 1)
+                comparisonData = ai.data
+                    .filter((d: any) => d.value !== undefined)
+                    .map((d: any) => [d.time, d.value]);
+                axisIndex = 1;
+            }
 
             series.push({
-                name: ai.label,
+                name: ai.label + (supportsViewMode ? '' : ' (Absoluto)'),
                 type: 'line',
-                data: comparisonData.length > 0 ? comparisonData : ai.data.map((d: any) => [d.time, d.value]),
+                data: comparisonData,
                 lineStyle: {
                     color: ai.color,
                     width: ai.lineWidth || 2,
@@ -551,7 +580,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 },
                 itemStyle: { color: ai.color },
                 showSymbol: false,
-                yAxisIndex: 1
+                yAxisIndex: axisIndex
             });
         });
 
@@ -667,7 +696,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     position: 'left',
                     axisLine: { show: false },
                     axisTick: { show: false },
-                    axisLabel: { show: activeIndicators.length > 0, color: chartSettings.textColor, fontSize: 11 },
+                    axisLabel: { show: hasSecondarySeries, color: chartSettings.textColor, fontSize: 11 },
                     splitLine: { show: false },
                     scale: true
                 }
