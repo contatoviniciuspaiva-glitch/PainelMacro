@@ -11,7 +11,7 @@ export interface SeriesConfig {
     type: 'line' | 'bar' | 'area' | 'scatter';
     color: string;
     yAxisIndex: 0 | 1;
-    viewMode: 'value' | 'mom' | 'yoy' | '12m' | 'ytd';
+    viewMode: 'value' | 'mom' | 'yoy' | '12m' | 'ytd' | '3M_ANUALIZADO' | '6M_ANUALIZADO';
     lineStyle?: 'solid' | 'dashed' | 'dotted';
     smooth?: boolean;
     step?: boolean;
@@ -495,9 +495,12 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
             const sorted = [...raw].sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
             return sorted.map((item: any) => {
                 let val = item.value;
-                if (s.viewMode === 'mom' && item.mom !== undefined) val = item.mom;
-                if (s.viewMode === 'yoy' && item.yoy !== undefined) val = item.yoy;
-                if (s.viewMode === '12m' && item.acum_12m !== undefined) val = item.acum_12m;
+                // Use the appropriate field based on viewMode, but ONLY if the value exists and is not null
+                if (s.viewMode === 'mom' && item.mom != null) val = item.mom;
+                else if (s.viewMode === 'yoy' && item.yoy != null) val = item.yoy;
+                else if (s.viewMode === '12m' && item.acum_12m != null) val = item.acum_12m;
+                else if (s.viewMode === '3M_ANUALIZADO' && item.three_month_annualized != null) val = item.three_month_annualized;
+                else if (s.viewMode === '6M_ANUALIZADO' && item.six_month_annualized != null) val = item.six_month_annualized;
                 return { date: item.date.split('T')[0], value: val };
             });
         } catch (e) { return []; }
