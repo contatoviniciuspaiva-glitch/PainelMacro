@@ -511,40 +511,47 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             },
             legend: { show: false },
             grid: {
-                left: 60,
-                right: 80,
+                left: 10,
+                right: 70,
                 top: 80,
-                bottom: 80,
-                containLabel: false
+                bottom: 50,
+                containLabel: true
             },
             xAxis: {
                 type: 'time',
-                axisLine: { lineStyle: { color: '#27272a' } },
-                axisTick: { show: true, lineStyle: { color: '#27272a' } },
+                axisLine: { lineStyle: { color: '#2a2a2a' } },
+                axisTick: { show: true, lineStyle: { color: '#2a2a2a' }, length: 4 },
                 axisLabel: {
-                    color: chartSettings.textColor,
+                    color: '#787b86',
                     fontSize: 11,
                     fontFamily: 'Inter, system-ui',
+                    margin: 12,
                     formatter: (value: number) => {
                         const d = new Date(value);
-                        // Calculate visible range to determine label format
-                        const visibleRangePercent = zoomRange.end - zoomRange.start;
-                        if (visibleRangePercent <= 5) {
-                            // Very zoomed in: show day/month
-                            return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-                        } else if (visibleRangePercent <= 15) {
-                            // Zoomed in: show month/year
-                            return d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
-                        } else if (visibleRangePercent <= 40) {
-                            // Medium zoom: show month abbreviated and year
-                            return d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
-                        } else {
-                            // Zoomed out: show only year
-                            return d.getFullYear().toString();
+                        const month = d.getMonth();
+                        const year = d.getFullYear();
+                        const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+                        // Show year on January or when it's a good anchor point
+                        if (month === 0) {
+                            return year.toString();
                         }
+                        return months[month];
                     }
                 },
-                splitLine: { show: false }
+                splitLine: { show: false },
+                axisPointer: {
+                    show: true,
+                    label: {
+                        show: true,
+                        backgroundColor: '#363c4e',
+                        color: '#d1d4dc',
+                        formatter: (params: any) => {
+                            const d = new Date(params.value);
+                            return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+                        }
+                    }
+                }
             },
             yAxis: [
                 {
@@ -580,50 +587,19 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     xAxisIndex: 0,
                     start: zoomRange.start,
                     end: zoomRange.end,
-                    minValueSpan: 7 * 24 * 3600 * 1000, // Minimum 1 week
+                    minValueSpan: 7 * 24 * 3600 * 1000,
                     zoomOnMouseWheel: true,
                     moveOnMouseMove: false,
-                    moveOnMouseWheel: false
+                    moveOnMouseWheel: false,
+                    preventDefaultMouseMove: false
                 },
                 {
                     type: 'inside',
                     yAxisIndex: 0,
                     zoomOnMouseWheel: false,
                     moveOnMouseMove: false,
-                    orient: 'vertical'
-                },
-                {
-                    type: 'slider',
-                    xAxisIndex: 0,
-                    show: true,
-                    height: 30,
-                    bottom: 10,
-                    start: zoomRange.start,
-                    end: zoomRange.end,
-                    backgroundColor: '#0c0c0e',
-                    fillerColor: 'rgba(16, 185, 129, 0.15)',
-                    borderColor: '#27272a',
-                    handleStyle: { color: '#10b981', borderColor: '#10b981' },
-                    textStyle: { color: '#71717a', fontSize: 10 },
-                    dataBackground: {
-                        lineStyle: { color: '#27272a' },
-                        areaStyle: { color: '#18181b' }
-                    },
-                    brushSelect: false
-                },
-                {
-                    type: 'slider',
-                    yAxisIndex: 0,
-                    show: true,
-                    width: 20,
-                    right: 5,
-                    start: 0,
-                    end: 100,
-                    backgroundColor: '#0c0c0e',
-                    fillerColor: 'rgba(16, 185, 129, 0.15)',
-                    borderColor: '#27272a',
-                    handleStyle: { color: '#10b981', borderColor: '#10b981' },
-                    textStyle: { show: false }
+                    orient: 'vertical',
+                    preventDefaultMouseMove: false
                 }
             ],
             series
