@@ -1,11 +1,10 @@
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { createChart, ColorType, IChartApi, CrosshairMode, ISeriesApi, AreaSeries } from 'lightweight-charts';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import ReactECharts from 'echarts-for-react';
 import { ChevronLeft, RefreshCw, AlertTriangle, Calendar, Table, TrendingUp, Activity, StickyNote, Download, Hash, GripHorizontal, Eye, EyeOff } from 'lucide-react';
 import { MacroIndicator } from '../../config/indicators';
 import { fetchIndicatorData, fetchRecessions, getRecessionClusters } from '../../services/api';
 import { Logo } from '../Layout/Logo';
-import { RecessionPrimitive, alignRecessions } from './Terminal/plugins/RecessionPrimitive';
 
 interface ChartAreaProps {
     indicator: MacroIndicator;
@@ -22,12 +21,14 @@ interface StatsData {
     lastDate: string;
 }
 
+interface RecessionCluster {
+    start: string;
+    end: string;
+}
+
 export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompare }) => {
-    const chartContainerRef = useRef<HTMLDivElement>(null);
-    const chartInstance = useRef<IChartApi | null>(null);
     const leftColumnRef = useRef<HTMLDivElement>(null);
-    const recessionPrimitiveRef = useRef<RecessionPrimitive | null>(null);
-    const mainSeriesRef = useRef<ISeriesApi<"Area"> | null>(null);
+    const chartRef = useRef<ReactECharts>(null);
 
     // Resize State
     const [chartHeightPercent, setChartHeightPercent] = useState(55);
@@ -35,13 +36,14 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
     // Data States
     const [rawData, setRawData] = useState<any[]>([]);
-    const [chartDataForAlign, setChartDataForAlign] = useState<any[]>([]); // Store for recession alignment
+    const [chartData, setChartData] = useState<any[]>([]);
     const [stats, setStats] = useState<StatsData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
 
-    // UI Options
+    // Recession State
     const [showRecessions, setShowRecessions] = useState(false);
+    const [recessionClusters, setRecessionClusters] = useState<RecessionCluster[]>([]);
 
     // Notepad State
     const [note, setNote] = useState('');
@@ -66,34 +68,13 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
         const newState = !showRecessions;
         setShowRecessions(newState);
 
-        if (!chartInstance.current || !mainSeriesRef.current) return;
-
-        if (newState) {
+        if (newState && recessionClusters.length === 0) {
             try {
-                // Se já carregou antes, só reatacha
-                if (recessionPrimitiveRef.current) {
-                    mainSeriesRef.current.attachPrimitive(recessionPrimitiveRef.current as any);
-                    return;
-                }
-
                 const recessionData = await fetchRecessions();
                 const clusters = getRecessionClusters(recessionData);
-
-                // Alinha as datas da recessão com os pontos do gráfico
-                const alignedClusters = alignRecessions(clusters, chartDataForAlign);
-
-                const color = 'rgba(255, 80, 80, 0.12)';
-
-                const primitive = new RecessionPrimitive(chartInstance.current, alignedClusters, color);
-                mainSeriesRef.current.attachPrimitive(primitive);
-                recessionPrimitiveRef.current = primitive;
-
+                setRecessionClusters(clusters);
             } catch (e) {
                 console.error("Erro ao carregar recessões:", e);
-            }
-        } else {
-            if (recessionPrimitiveRef.current) {
-                mainSeriesRef.current.detachPrimitive(recessionPrimitiveRef.current as any);
             }
         }
     };
@@ -138,8 +119,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
         };
     }, [isResizing, resize, stopResizing]);
 
-    // --- LÓGICA EXISTENTE ---
-
+    // --- NOTES PERSISTENCE ---
     useEffect(() => {
         const savedNote = localStorage.getItem(`macro_note_${indicator.code}`);
         setNote(savedNote || '');
@@ -199,50 +179,13 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
         };
     };
 
+    // --- LOAD DATA ---
     useEffect(() => {
-        if (!chartContainerRef.current) return;
-
-        if (chartInstance.current) {
-            chartInstance.current.remove();
-            chartInstance.current = null;
-        }
-
-        const chart = createChart(chartContainerRef.current, {
-            layout: {
-                background: { type: ColorType.Solid, color: '#09090b' },
-                textColor: '#71717a',
-                fontFamily: 'Inter, sans-serif',
-                fontSize: 11
-            },
-            grid: {
-                vertLines: { color: '#18181b' },
-                horzLines: { color: '#18181b' },
-            },
-            width: chartContainerRef.current.clientWidth,
-            height: chartContainerRef.current.clientHeight,
-            rightPriceScale: {
-                borderColor: '#27272a',
-                scaleMargins: { top: 0.2, bottom: 0.1 },
-            },
-            timeScale: {
-                borderColor: '#27272a',
-                timeVisible: true,
-            },
-            crosshair: {
-                mode: CrosshairMode.Normal,
-                vertLine: { labelBackgroundColor: '#27272a', color: '#52525b' },
-                horzLine: { labelBackgroundColor: '#27272a', color: '#52525b' }
-            }
-        });
-
-        chartInstance.current = chart;
-
         const loadData = async () => {
             setLoading(true);
             setError(false);
-            // Reset primitive ref on new data load
-            recessionPrimitiveRef.current = null;
             setShowRecessions(false);
+            setRecessionClusters([]);
 
             try {
                 const data = await fetchIndicatorData(indicator.code, 'mensal');
@@ -254,39 +197,8 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                 const dataForTable = [...data].sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
                 setRawData(dataForTable);
+                setChartData(dataForChart);
                 setStats(calculateStatistics(dataForChart));
-
-                const chartSeriesData = dataForChart.map((d: any) => ({ time: d.date, value: Number(d.value) }));
-                setChartDataForAlign(chartSeriesData);
-
-                const series = chart.addSeries(AreaSeries, {
-                    lineColor: '#10b981',
-                    topColor: 'rgba(16, 185, 129, 0.2)',
-                    bottomColor: 'rgba(16, 185, 129, 0.0)',
-                    lineWidth: 2,
-                    priceFormat: {
-                        type: 'custom',
-                        formatter: (p: number) => `${p.toFixed(2)} ${indicator.unit}`
-                    },
-                });
-                series.setData(chartSeriesData);
-                mainSeriesRef.current = series;
-
-                // Default Start Date: 2000
-                if (chartSeriesData.length > 0) {
-                    const firstDate = String(chartSeriesData[0].time);
-                    const lastDate = String(chartSeriesData[chartSeriesData.length - 1].time);
-                    const cutoffDate = '2000-01-01';
-
-                    if (firstDate < cutoffDate) {
-                        chart.timeScale().setVisibleRange({
-                            from: cutoffDate,
-                            to: lastDate
-                        });
-                    } else {
-                        chart.timeScale().fitContent();
-                    }
-                }
 
             } catch (err) {
                 console.error(err);
@@ -297,25 +209,141 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
         };
 
         loadData();
+    }, [indicator]);
 
-        const resizeObserver = new ResizeObserver((entries) => {
-            if (entries.length === 0 || !entries[0].contentRect) return;
-            if (chartInstance.current) {
-                const { width, height } = entries[0].contentRect;
-                chartInstance.current.applyOptions({ width, height });
-            }
-        });
+    // --- ECHARTS OPTIONS ---
+    const chartOptions = useMemo(() => {
+        if (chartData.length === 0) return {};
 
-        resizeObserver.observe(chartContainerRef.current);
+        // Prepare markArea for recessions
+        const markAreaData: any[] = [];
+        if (showRecessions && recessionClusters.length > 0) {
+            recessionClusters.forEach((cluster: RecessionCluster) => {
+                markAreaData.push([
+                    { xAxis: cluster.start, itemStyle: { color: 'rgba(255, 80, 80, 0.12)' } },
+                    { xAxis: cluster.end }
+                ]);
+            });
+        }
 
-        return () => {
-            resizeObserver.disconnect();
-            if (chartInstance.current) {
-                chartInstance.current.remove();
-                chartInstance.current = null;
-            }
+        // Find start index for 2000
+        const startFrom2000Index = chartData.findIndex(d => d.date >= '2000-01-01');
+        const startIndex = startFrom2000Index > 0 ? startFrom2000Index : 0;
+
+        return {
+            backgroundColor: '#09090b',
+            animation: true,
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: '#18181b',
+                borderColor: '#27272a',
+                borderWidth: 1,
+                textStyle: { color: '#e4e4e7', fontSize: 11, fontFamily: 'Inter' },
+                axisPointer: {
+                    type: 'cross',
+                    lineStyle: { color: '#52525b' },
+                    crossStyle: { color: '#52525b' }
+                },
+                formatter: (params: any) => {
+                    const point = params[0];
+                    if (!point) return '';
+                    const date = new Date(point.axisValue);
+                    const formattedDate = date.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
+                    return `<div style="font-family: Inter; font-size: 11px;">
+                        <div style="color: #71717a; margin-bottom: 4px;">${formattedDate}</div>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${point.color};"></span>
+                            <span style="font-weight: 600; color: #fff;">${point.value?.toFixed(2)} ${indicator.unit}</span>
+                        </div>
+                    </div>`;
+                }
+            },
+            grid: {
+                left: 10,
+                right: 60,
+                top: 40,
+                bottom: 40,
+                containLabel: true
+            },
+            xAxis: {
+                type: 'time',
+                axisLine: { lineStyle: { color: '#27272a' } },
+                axisTick: { lineStyle: { color: '#27272a' } },
+                axisLabel: {
+                    color: '#71717a',
+                    fontSize: 10,
+                    fontFamily: 'Inter',
+                    formatter: (value: number) => {
+                        const date = new Date(value);
+                        return date.getFullYear().toString();
+                    }
+                },
+                splitLine: { show: false }
+            },
+            yAxis: {
+                type: 'value',
+                position: 'right',
+                axisLine: { lineStyle: { color: '#27272a' } },
+                axisTick: { show: false },
+                axisLabel: {
+                    color: '#71717a',
+                    fontSize: 10,
+                    fontFamily: 'Inter',
+                    formatter: (value: number) => `${value.toFixed(2)}`
+                },
+                splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } }
+            },
+            dataZoom: [
+                {
+                    type: 'inside',
+                    start: (startIndex / chartData.length) * 100,
+                    end: 100,
+                    minValueSpan: 6 * 30 * 24 * 3600 * 1000 // Min 6 months
+                },
+                {
+                    type: 'slider',
+                    show: true,
+                    height: 20,
+                    bottom: 10,
+                    start: (startIndex / chartData.length) * 100,
+                    end: 100,
+                    backgroundColor: '#09090b',
+                    fillerColor: 'rgba(16, 185, 129, 0.1)',
+                    borderColor: '#27272a',
+                    handleStyle: { color: '#10b981', borderColor: '#10b981' },
+                    textStyle: { color: '#71717a', fontSize: 10 },
+                    dataBackground: {
+                        lineStyle: { color: '#27272a' },
+                        areaStyle: { color: '#18181b' }
+                    }
+                }
+            ],
+            series: [
+                {
+                    name: indicator.label,
+                    type: 'line',
+                    data: chartData.map(d => [d.date, Number(d.value)]),
+                    lineStyle: { color: '#10b981', width: 2 },
+                    itemStyle: { color: '#10b981' },
+                    showSymbol: false,
+                    areaStyle: {
+                        color: {
+                            type: 'linear',
+                            x: 0, y: 0, x2: 0, y2: 1,
+                            colorStops: [
+                                { offset: 0, color: 'rgba(16, 185, 129, 0.3)' },
+                                { offset: 1, color: 'rgba(16, 185, 129, 0.0)' }
+                            ]
+                        }
+                    },
+                    markArea: markAreaData.length > 0 ? {
+                        silent: true,
+                        data: markAreaData
+                    } : undefined
+                }
+            ]
         };
-    }, [indicator]); // Only reload when indicator changes. Recession toggle is separate.
+    }, [chartData, showRecessions, recessionClusters, indicator]);
 
     return (
         <div className="flex flex-col h-full w-full bg-[#09090b] text-zinc-300 relative overflow-hidden">
@@ -387,7 +415,15 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                             </div>
                         )}
 
-                        <div ref={chartContainerRef} className="w-full h-full" />
+                        {!loading && chartData.length > 0 && (
+                            <ReactECharts
+                                ref={chartRef}
+                                option={chartOptions}
+                                style={{ width: '100%', height: '100%' }}
+                                notMerge={true}
+                                lazyUpdate={true}
+                            />
+                        )}
                     </div>
 
                     {/* Resizer */}

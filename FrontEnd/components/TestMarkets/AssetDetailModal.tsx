@@ -1,6 +1,6 @@
 
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { createChart, ColorType, CrosshairMode, IChartApi, ISeriesApi, LineStyle, CandlestickSeries, HistogramSeries, LineSeries } from 'lightweight-charts';
+import ReactECharts from 'echarts-for-react';
 import { X, ExternalLink, Loader2, Activity, Settings, BarChart2, TrendingUp, Layers } from 'lucide-react';
 import { AssetDetail, CandleData } from '../../types';
 import { getAssetDetail } from '../../services/testMarketApi';
@@ -30,7 +30,7 @@ const calculateBollingerBands = (data: CandleData[], period: number, multiplier:
         const slice = data.slice(i - period + 1, i + 1);
         const sum = slice.reduce((acc, val) => acc + val.close, 0);
         const avg = sum / period;
-        
+
         const squaredDiffs = slice.map(val => Math.pow(val.close - avg, 2));
         const variance = squaredDiffs.reduce((acc, val) => acc + val, 0) / period;
         const stdDev = Math.sqrt(variance);
@@ -42,20 +42,12 @@ const calculateBollingerBands = (data: CandleData[], period: number, multiplier:
 };
 
 export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name, onClose }) => {
-    const chartContainerRef = useRef<HTMLDivElement>(null);
-    const chartInstance = useRef<IChartApi | null>(null);
-    
-    // Series Refs
-    const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
-    const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
-    const maSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
-    const bbUpperRef = useRef<ISeriesApi<"Line"> | null>(null);
-    const bbLowerRef = useRef<ISeriesApi<"Line"> | null>(null);
+    const chartRef = useRef<ReactECharts>(null);
 
     const [data, setData] = useState<AssetDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedRange, setSelectedRange] = useState('5D');
-    
+
     // Indicator Toggles
     const [indicators, setIndicators] = useState({
         volume: true,
@@ -83,147 +75,179 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
         return () => { isMounted = false; };
     }, [ticker, name, selectedRange]);
 
-    // 2. Initialize / Update Chart
-    useEffect(() => {
-        if (!data || !chartContainerRef.current) return;
-
-        // Limpa gráfico anterior se existir
-        if (chartInstance.current) {
-            try {
-                chartInstance.current.remove();
-            } catch (e) {}
-            chartInstance.current = null;
-        }
-
-        const chart = createChart(chartContainerRef.current, {
-            layout: {
-                background: { type: ColorType.Solid, color: '#09090b' },
-                textColor: '#71717a',
-            },
-            grid: {
-                vertLines: { color: '#18181b' },
-                horzLines: { color: '#18181b' },
-            },
-            width: chartContainerRef.current.clientWidth,
-            height: 350,
-            crosshair: {
-                mode: CrosshairMode.Normal,
-            },
-            rightPriceScale: {
-                borderColor: '#27272a',
-                visible: true,
-            },
-            timeScale: {
-                borderColor: '#27272a',
-                timeVisible: true,
-            },
-        });
-
-        chartInstance.current = chart;
-
-        try {
-            // --- Main Series: Candlesticks ---
-            const candlestickSeries = chart.addSeries(CandlestickSeries, {
-                upColor: '#10b981',
-                downColor: '#f43f5e',
-                borderVisible: false,
-                wickUpColor: '#10b981',
-                wickDownColor: '#f43f5e',
-            });
-            candlestickSeries.setData(data.candles as any);
-            candleSeriesRef.current = candlestickSeries;
-
-            // --- Indicator: Volume ---
-            if (indicators.volume) {
-                const volumeSeries = chart.addSeries(HistogramSeries, {
-                    color: '#262626',
-                    priceFormat: { type: 'volume' },
-                    priceScaleId: '', // Overlay no fundo
-                });
-                
-                // Manual scale margins
-                chart.priceScale('').applyOptions({
-                    scaleMargins: { top: 0.8, bottom: 0 },
-                });
-                
-                const volumeData = data.candles.map(c => ({
-                    time: c.time,
-                    value: c.volume || 0,
-                    color: (c.close >= c.open) ? 'rgba(16, 185, 129, 0.2)' : 'rgba(244, 63, 94, 0.2)'
-                }));
-                
-                volumeSeries.setData(volumeData as any);
-                volumeSeriesRef.current = volumeSeries;
-            }
-
-            // --- Indicator: MA20 ---
-            if (indicators.ma20) {
-                const maSeries = chart.addSeries(LineSeries, {
-                    color: '#3b82f6', // Blue
-                    lineWidth: 2,
-                    crosshairMarkerVisible: false,
-                });
-                const smaData = calculateSMA(data.candles, 20);
-                maSeries.setData(smaData as any);
-                maSeriesRef.current = maSeries;
-            }
-
-            // --- Indicator: Bollinger Bands ---
-            if (indicators.bb) {
-                const bbData = calculateBollingerBands(data.candles, 20, 2);
-                
-                const upper = chart.addSeries(LineSeries, {
-                    color: 'rgba(168, 85, 247, 0.5)', // Purple
-                    lineWidth: 1,
-                    lineStyle: LineStyle.Dashed
-                });
-                const lower = chart.addSeries(LineSeries, {
-                    color: 'rgba(168, 85, 247, 0.5)',
-                    lineWidth: 1,
-                    lineStyle: LineStyle.Dashed
-                });
-
-                upper.setData(bbData.upper as any);
-                lower.setData(bbData.lower as any);
-                
-                bbUpperRef.current = upper;
-                bbLowerRef.current = lower;
-            }
-
-            chart.timeScale().fitContent();
-        } catch (e) {
-            console.error("Erro ao plotar séries do modal:", e);
-        }
-
-        const handleResize = () => {
-            if (chartContainerRef.current && chartInstance.current) {
-                try {
-                    chartInstance.current.applyOptions({ width: chartContainerRef.current.clientWidth });
-                } catch (e) {}
-            }
-        };
-
-        window.addEventListener('resize', handleResize);
-
-        return () => {
-            window.removeEventListener('resize', handleResize);
-            if (chartInstance.current) {
-                try {
-                    chartInstance.current.remove();
-                } catch(e) {}
-                chartInstance.current = null;
-            }
-        };
-    }, [data, indicators]); 
-
     const toggleIndicator = (key: keyof typeof indicators) => {
         setIndicators(prev => ({ ...prev, [key]: !prev[key] }));
     };
 
+    // ECharts Options
+    const chartOptions = useMemo(() => {
+        if (!data || data.candles.length === 0) return {};
+
+        const candleData = data.candles.map(c => [c.time, c.open, c.close, c.low, c.high]);
+        const volumeData = data.candles.map(c => ({
+            value: c.volume || 0,
+            itemStyle: { color: c.close >= c.open ? 'rgba(16, 185, 129, 0.3)' : 'rgba(244, 63, 94, 0.3)' }
+        }));
+        const dates = data.candles.map(c => c.time);
+
+        const series: any[] = [
+            {
+                name: 'Candlestick',
+                type: 'candlestick',
+                data: candleData,
+                itemStyle: {
+                    color: '#10b981',
+                    color0: '#f43f5e',
+                    borderColor: '#10b981',
+                    borderColor0: '#f43f5e'
+                }
+            }
+        ];
+
+        // Volume
+        if (indicators.volume) {
+            series.push({
+                name: 'Volume',
+                type: 'bar',
+                xAxisIndex: 1,
+                yAxisIndex: 1,
+                data: volumeData,
+                barWidth: '70%'
+            });
+        }
+
+        // MA 20
+        if (indicators.ma20) {
+            const smaData = calculateSMA(data.candles, 20);
+            series.push({
+                name: 'MA 20',
+                type: 'line',
+                data: smaData.map(d => d.value),
+                lineStyle: { color: '#3b82f6', width: 2 },
+                itemStyle: { color: '#3b82f6' },
+                showSymbol: false,
+                smooth: true
+            });
+        }
+
+        // Bollinger Bands
+        if (indicators.bb) {
+            const bbData = calculateBollingerBands(data.candles, 20, 2);
+            series.push({
+                name: 'BB Upper',
+                type: 'line',
+                data: bbData.upper.map(d => d.value),
+                lineStyle: { color: 'rgba(168, 85, 247, 0.5)', width: 1, type: 'dashed' },
+                itemStyle: { color: 'rgba(168, 85, 247, 0.5)' },
+                showSymbol: false
+            });
+            series.push({
+                name: 'BB Lower',
+                type: 'line',
+                data: bbData.lower.map(d => d.value),
+                lineStyle: { color: 'rgba(168, 85, 247, 0.5)', width: 1, type: 'dashed' },
+                itemStyle: { color: 'rgba(168, 85, 247, 0.5)' },
+                showSymbol: false
+            });
+        }
+
+        return {
+            backgroundColor: '#09090b',
+            animation: true,
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: '#18181b',
+                borderColor: '#27272a',
+                borderWidth: 1,
+                textStyle: { color: '#e4e4e7', fontSize: 11 },
+                axisPointer: { type: 'cross' }
+            },
+            legend: {
+                show: indicators.ma20 || indicators.bb,
+                top: 5,
+                right: 10,
+                textStyle: { color: '#71717a', fontSize: 10 }
+            },
+            grid: indicators.volume ? [
+                { left: 10, right: 50, top: 30, height: '55%', containLabel: true },
+                { left: 10, right: 50, top: '75%', height: '15%', containLabel: true }
+            ] : [
+                { left: 10, right: 50, top: 30, bottom: 50, containLabel: true }
+            ],
+            xAxis: indicators.volume ? [
+                {
+                    type: 'category',
+                    data: dates,
+                    axisLine: { lineStyle: { color: '#27272a' } },
+                    axisTick: { show: false },
+                    axisLabel: { color: '#71717a', fontSize: 9 },
+                    splitLine: { show: false }
+                },
+                {
+                    type: 'category',
+                    gridIndex: 1,
+                    data: dates,
+                    axisLine: { lineStyle: { color: '#27272a' } },
+                    axisTick: { show: false },
+                    axisLabel: { show: false },
+                    splitLine: { show: false }
+                }
+            ] : [
+                {
+                    type: 'category',
+                    data: dates,
+                    axisLine: { lineStyle: { color: '#27272a' } },
+                    axisTick: { show: false },
+                    axisLabel: { color: '#71717a', fontSize: 9 },
+                    splitLine: { show: false }
+                }
+            ],
+            yAxis: indicators.volume ? [
+                {
+                    type: 'value',
+                    position: 'right',
+                    axisLine: { lineStyle: { color: '#27272a' } },
+                    axisTick: { show: false },
+                    axisLabel: { color: '#71717a', fontSize: 9 },
+                    splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } },
+                    scale: true
+                },
+                {
+                    type: 'value',
+                    gridIndex: 1,
+                    position: 'right',
+                    axisLine: { show: false },
+                    axisTick: { show: false },
+                    axisLabel: { show: false },
+                    splitLine: { show: false }
+                }
+            ] : [
+                {
+                    type: 'value',
+                    position: 'right',
+                    axisLine: { lineStyle: { color: '#27272a' } },
+                    axisTick: { show: false },
+                    axisLabel: { color: '#71717a', fontSize: 9 },
+                    splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } },
+                    scale: true
+                }
+            ],
+            dataZoom: [
+                {
+                    type: 'inside',
+                    xAxisIndex: indicators.volume ? [0, 1] : [0],
+                    start: 0,
+                    end: 100
+                }
+            ],
+            series
+        };
+    }, [data, indicators]);
+
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
             <div className="bg-[#09090b] border border-zinc-800 rounded-xl w-full max-w-4xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
-                
+
                 {/* Header */}
                 <div className="p-4 border-b border-zinc-800 flex justify-between items-start bg-zinc-900/50">
                     <div className="flex flex-col gap-2">
@@ -240,7 +264,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                                 </div>
                             )}
                         </div>
-                        
+
                         {/* Time Range Selectors */}
                         <div className="flex items-center gap-1 bg-zinc-900/50 p-1 rounded-lg border border-zinc-800/50 w-fit">
                             {TIME_RANGES.map(range => (
@@ -249,8 +273,8 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                                     onClick={() => !loading && setSelectedRange(range)}
                                     className={`
                                         px-2.5 py-1 text-[10px] font-bold rounded transition-all
-                                        ${selectedRange === range 
-                                            ? 'bg-zinc-700 text-white shadow-sm' 
+                                        ${selectedRange === range
+                                            ? 'bg-zinc-700 text-white shadow-sm'
                                             : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'}
                                     `}
                                 >
@@ -271,19 +295,19 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                         <Settings size={12} /> Indicadores:
                     </span>
                     <div className="flex gap-2">
-                        <button 
+                        <button
                             onClick={() => toggleIndicator('volume')}
                             className={`flex items-center gap-1.5 px-3 py-1 rounded border text-[10px] font-bold uppercase transition-all ${indicators.volume ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500' : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'}`}
                         >
                             <BarChart2 size={12} /> Volume
                         </button>
-                        <button 
+                        <button
                             onClick={() => toggleIndicator('ma20')}
                             className={`flex items-center gap-1.5 px-3 py-1 rounded border text-[10px] font-bold uppercase transition-all ${indicators.ma20 ? 'bg-blue-500/10 border-blue-500/30 text-blue-500' : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'}`}
                         >
                             <TrendingUp size={12} /> MA 20
                         </button>
-                        <button 
+                        <button
                             onClick={() => toggleIndicator('bb')}
                             className={`flex items-center gap-1.5 px-3 py-1 rounded border text-[10px] font-bold uppercase transition-all ${indicators.bb ? 'bg-purple-500/10 border-purple-500/30 text-purple-500' : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-700'}`}
                         >
@@ -293,16 +317,23 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                 </div>
 
                 {/* Body */}
-                <div className="flex-1 overflow-hidden relative">
+                <div className="flex-1 overflow-hidden relative" style={{ minHeight: 350 }}>
                     {loading && (
                         <div className="absolute inset-0 z-20 bg-[#09090b]/80 flex items-center justify-center flex-col gap-3 backdrop-blur-sm">
                             <Loader2 size={32} className="animate-spin text-emerald-500" />
                             <span className="text-zinc-500 text-sm animate-pulse">Carregando dados ({selectedRange})...</span>
                         </div>
                     )}
-                    
-                    {/* Gráfico Container */}
-                    <div className="w-full h-full bg-[#09090b]" ref={chartContainerRef}></div>
+
+                    {data && data.candles.length > 0 && (
+                        <ReactECharts
+                            ref={chartRef}
+                            option={chartOptions}
+                            style={{ width: '100%', height: '100%' }}
+                            notMerge={true}
+                            lazyUpdate={true}
+                        />
+                    )}
                 </div>
 
                 {/* Footer Stats & Actions */}
@@ -311,7 +342,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             <div className="bg-zinc-900/30 p-2 rounded border border-zinc-800/50">
                                 <span className="text-[9px] text-zinc-500 uppercase font-bold block">Open</span>
-                                <span className="text-zinc-200 font-mono text-xs font-bold">{data.candles[data.candles.length-1]?.open.toFixed(2)}</span>
+                                <span className="text-zinc-200 font-mono text-xs font-bold">{data.candles[data.candles.length - 1]?.open.toFixed(2)}</span>
                             </div>
                             <div className="bg-zinc-900/30 p-2 rounded border border-zinc-800/50">
                                 <span className="text-[9px] text-zinc-500 uppercase font-bold block">High</span>
@@ -323,7 +354,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                             </div>
                             <div className="bg-zinc-900/30 p-2 rounded border border-zinc-800/50">
                                 <span className="text-[9px] text-zinc-500 uppercase font-bold block">Volume Médio</span>
-                                <span className="text-zinc-200 font-mono text-xs font-bold">{(data.candles.reduce((a,b) => a + (b.volume || 0), 0) / data.candles.length / 1000).toFixed(1)}k</span>
+                                <span className="text-zinc-200 font-mono text-xs font-bold">{(data.candles.reduce((a, b) => a + (b.volume || 0), 0) / data.candles.length / 1000).toFixed(1)}k</span>
                             </div>
                         </div>
 
@@ -331,9 +362,9 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({ ticker, name
                             <span className="text-[10px] text-zinc-500 flex items-center gap-1">
                                 <Activity size={10} /> Dados fornecidos via API Teste (Delay ~15min)
                             </span>
-                            <a 
-                                href={`https://br.tradingview.com/chart/?symbol=${ticker}`} 
-                                target="_blank" 
+                            <a
+                                href={`https://br.tradingview.com/chart/?symbol=${ticker}`}
+                                target="_blank"
                                 rel="noreferrer"
                                 className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold transition-colors"
                             >

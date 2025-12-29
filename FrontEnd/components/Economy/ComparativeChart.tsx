@@ -1,11 +1,11 @@
 
-import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { createChart, ColorType, CrosshairMode, IChartApi, LineStyle, MouseEventParams, LineSeries } from 'lightweight-charts';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import ReactECharts from 'echarts-for-react';
 import { Search, Plus, X, RefreshCw, Layers, TrendingUp, Calendar, Info, MousePointer2 } from 'lucide-react';
 import { fetchIndicatorData, fetchAllIndicatorsMetadata } from '../../services/api';
 import { MacroIndicator } from '../../config/indicators';
 
-// Paleta de cores para as linhas (Neon & High Contrast)
+// Paleta de cores para as linhas
 const SERIES_COLORS = [
     '#10b981', // Emerald
     '#3b82f6', // Blue
@@ -21,8 +21,8 @@ interface ActiveSeries {
     id: number;
     label: string;
     color: string;
-    data: any[]; // Dados Originais
-    seriesRef: any; // Referência interna do Lightweight Charts
+    data: any[];
+    normalizedData: any[];
 }
 
 interface LegendItem {
@@ -41,28 +41,27 @@ const TIMEFRAMES = [
 ];
 
 export const ComparativeChart: React.FC = () => {
-    const chartContainerRef = useRef<HTMLDivElement>(null);
-    const chartInstance = useRef<IChartApi | null>(null);
-    
+    const chartRef = useRef<ReactECharts>(null);
+
     // Estado
     const [allIndicators, setAllIndicators] = useState<MacroIndicator[]>([]);
     const [activeSeries, setActiveSeries] = useState<ActiveSeries[]>([]);
     const [legendValues, setLegendValues] = useState<LegendItem[]>([]);
-    
+
     // UI State
     const [searchQuery, setSearchQuery] = useState('');
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [timeframe, setTimeframe] = useState('MAX');
+    const [zoomStart, setZoomStart] = useState(0);
+    const [zoomEnd, setZoomEnd] = useState(100);
 
-    // 1. Carrega Lista de Indicadores (Metadados)
+    // 1. Carrega Lista de Indicadores
     useEffect(() => {
         const loadMeta = async () => {
             const list = await fetchAllIndicatorsMetadata();
             setAllIndicators(list);
-            
-            // Adiciona um padrão para não começar vazio (ex: IPCA - código 433)
-            // Verifica se já não tem séries ativas para evitar duplicidade em re-renders
+
             if (activeSeries.length === 0) {
                 const defaultInd = list.find(i => i.code === 433);
                 if (defaultInd) addSeries(defaultInd);
@@ -71,183 +70,21 @@ export const ComparativeChart: React.FC = () => {
         loadMeta();
     }, []);
 
-    // 2. Inicializa o Gráfico
-    useEffect(() => {
-        if (!chartContainerRef.current) return;
-
-        // Limpa instância anterior se existir
-        if (chartInstance.current) {
-            chartInstance.current.remove();
-            chartInstance.current = null;
-        }
-
-        // --- CONFIGURAÇÃO AVANÇADA DO GRÁFICO ---
-        const chartOptions = {
-            layout: {
-                background: { type: ColorType.Solid, color: '#09090b' },
-                textColor: '#71717a',
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                fontSize: 11,
-            },
-            grid: {
-                vertLines: { color: '#18181b' },
-                horzLines: { color: '#18181b' },
-            },
-            width: chartContainerRef.current.clientWidth,
-            height: chartContainerRef.current.clientHeight,
-            crosshair: {
-                mode: CrosshairMode.Normal,
-                vertLine: {
-                    width: 1 as any, // TypeScript strict fix for v5
-                    color: '#52525b',
-                    style: LineStyle.Dashed,
-                    labelBackgroundColor: '#27272a',
-                },
-                horzLine: {
-                    width: 1 as any, // TypeScript strict fix for v5
-                    color: '#52525b',
-                    style: LineStyle.Dashed,
-                    labelBackgroundColor: '#27272a',
-                },
-            },
-            // Eixo de Preço (Porcentagem)
-            rightPriceScale: {
-                borderColor: '#27272a',
-                visible: true,
-                scaleMargins: { top: 0.1, bottom: 0.1 },
-                mode: 2, // Percentage Mode (Base 100 automatic handling by library in some versions, but we calculate manually for control)
-                // Vamos usar modo Normal mas formatar os dados como % manualmente para garantir controle total da base 0
-            },
-            timeScale: {
-                borderColor: '#27272a',
-                timeVisible: true,
-                secondsVisible: false, // Oculta segundos
-            },
-            // Navegação
-            handleScroll: {
-                mouseWheel: true,
-                pressedMouseMove: true,
-                horzTouch: true,
-                vertTouch: false,
-            },
-            handleScale: {
-                axisPressedMouseMove: true, // Zoom arrastando eixo
-                mouseWheel: true,
-                pinch: true,
-            },
-        };
-
-        const chart = createChart(chartContainerRef.current, chartOptions);
-        chartInstance.current = chart;
-
-        // --- LÓGICA DE TOOLTIP / LEGENDA FLUTUANTE ---
-        chart.subscribeCrosshairMove((param: MouseEventParams) => {
-            if (
-                param.point === undefined ||
-                !param.time ||
-                param.point.x < 0 ||
-                param.point.x > chartContainerRef.current!.clientWidth ||
-                param.point.y < 0 ||
-                param.point.y > chartContainerRef.current!.clientHeight
-            ) {
-                // Se sair do gráfico, mostra os últimos valores conhecidos ou zera
-                // Aqui optamos por manter o último valor para leitura fácil
-                return;
-            }
-
-            const currentValues: LegendItem[] = [];
-            
-            // Itera sobre as séries ativas no React State (usando ref interna para mapear)
-            // Precisamos acessar o estado mais recente de 'activeSeries'. 
-            // Como estamos dentro de um closure do useEffect, activeSeries pode estar "stale".
-            // Solução: Iterar sobre param.seriesData
-            
-            param.seriesData.forEach((value: any, seriesApi: any) => {
-                // Encontrar a série correspondente no nosso estado
-                // O Lightweight charts não expõe metadados fáceis no seriesApi, 
-                // então usamos a cor ou options para identificar, ou iteramos nosso array.
-                
-                // Uma maneira robusta é olhar para `seriesApi.options().title` se definimos
-                const title = seriesApi.options().title;
-                const color = seriesApi.options().color;
-                
-                // Formata valor
-                const formattedValue = typeof value.value === 'number' 
-                    ? `${value.value > 0 ? '+' : ''}${value.value.toFixed(2)}%` 
-                    : '--';
-
-                currentValues.push({
-                    id: Math.random(), // Temp ID
-                    label: title,
-                    value: formattedValue,
-                    color: color
-                });
-            });
-
-            setLegendValues(currentValues);
-        });
-
-        const handleResize = () => {
-            if (chartContainerRef.current && chartInstance.current) {
-                chartInstance.current.applyOptions({ 
-                    width: chartContainerRef.current.clientWidth,
-                    height: chartContainerRef.current.clientHeight
-                });
-            }
-        };
-
-        window.addEventListener('resize', handleResize);
-
-        // Re-adicionar séries se houver (caso de hot reload ou re-init)
-        if (activeSeries.length > 0) {
-            restoreSeries(chart, activeSeries);
-        }
-
-        return () => {
-            window.removeEventListener('resize', handleResize);
-            if (chartInstance.current) {
-                chartInstance.current.remove();
-                chartInstance.current = null;
-            }
-        };
-    }, []); // Array de dependências vazio para rodar apenas na montagem
-
-    // Função auxiliar para restaurar séries ao recriar o gráfico (se necessário)
-    const restoreSeries = (chart: IChartApi, seriesList: ActiveSeries[]) => {
-        seriesList.forEach(s => {
-            const lineSeries = chart.addSeries(LineSeries, {
-                color: s.color,
-                lineWidth: 2,
-                title: s.label,
-                priceFormat: {
-                    type: 'custom',
-                    formatter: (price: any) => `${price.toFixed(2)}%`,
-                },
-            });
-            
-            // Recalcula normalização (base 0)
-            if (s.data.length > 0) {
-                const firstValue = s.data[0].value;
-                const normalizedData = s.data.map((d: any) => ({
-                    time: d.date,
-                    value: ((d.value - firstValue) / Math.abs(firstValue)) * 100
-                }));
-                lineSeries.setData(normalizedData);
-                
-                // Atualiza a ref no estado (hacky mas necessário pois a ref antiga morreu)
-                s.seriesRef = lineSeries; 
-            }
-        });
+    // Normalize data (Base 0%)
+    const normalizeData = (rawData: any[]): any[] => {
+        if (rawData.length === 0) return [];
+        const firstValue = rawData[0].value;
+        return rawData.map((d: any) => ({
+            time: d.date,
+            value: ((d.value - firstValue) / Math.abs(firstValue)) * 100
+        }));
     };
 
-    // 3. Adicionar Série (Lógica de Negócio)
+    // Add Series
     const addSeries = async (indicator: MacroIndicator) => {
-        if (!chartInstance.current) return;
-        
-        // Verifica duplicidade
         if (activeSeries.some(s => s.id === indicator.code)) {
             setIsDropdownOpen(false);
-            return; 
+            return;
         }
 
         setLoading(true);
@@ -256,51 +93,28 @@ export const ComparativeChart: React.FC = () => {
 
         try {
             const rawData = await fetchIndicatorData(indicator.code, 'mensal');
-            
+
             if (!rawData || rawData.length === 0) {
                 alert('Sem dados disponíveis para este indicador.');
                 return;
             }
 
-            // NORMALIZAÇÃO: Base 0%
-            const firstValue = rawData[0].value;
-            const normalizedData = rawData.map((d: any) => ({
-                time: d.date,
-                value: ((d.value - firstValue) / Math.abs(firstValue)) * 100
-            }));
-
-            // Cor Cíclica
+            const normalizedData = normalizeData(rawData);
             const color = SERIES_COLORS[activeSeries.length % SERIES_COLORS.length];
-
-            const lineSeries = chartInstance.current.addSeries(LineSeries, {
-                color: color,
-                lineWidth: 2,
-                title: indicator.label,
-                crosshairMarkerVisible: true,
-                priceFormat: {
-                    type: 'custom',
-                    formatter: (price: any) => `${price.toFixed(2)}%`,
-                },
-            });
-
-            lineSeries.setData(normalizedData);
 
             const newSeries: ActiveSeries = {
                 id: indicator.code,
                 label: indicator.label,
                 color: color,
                 data: rawData,
-                seriesRef: lineSeries
+                normalizedData: normalizedData
             };
 
             setActiveSeries(prev => {
                 const newState = [...prev, newSeries];
-                // Atualiza a legenda inicial
                 updateLegendState(newState);
                 return newState;
             });
-            
-            chartInstance.current.timeScale().fitContent();
 
         } catch (e) {
             console.error(e);
@@ -309,7 +123,7 @@ export const ComparativeChart: React.FC = () => {
         }
     };
 
-    // Atualiza a legenda estática (quando não hover)
+    // Update legend state
     const updateLegendState = (seriesList: ActiveSeries[]) => {
         const initialLegend = seriesList.map(s => {
             const lastPoint = s.data[s.data.length - 1];
@@ -326,58 +140,179 @@ export const ComparativeChart: React.FC = () => {
     };
 
     const removeSeries = (id: number) => {
-        if (!chartInstance.current) return;
-        
-        const seriesToRemove = activeSeries.find(s => s.id === id);
-        if (seriesToRemove && seriesToRemove.seriesRef) {
-            chartInstance.current.removeSeries(seriesToRemove.seriesRef);
-            setActiveSeries(prev => {
-                const newState = prev.filter(s => s.id !== id);
-                updateLegendState(newState);
-                return newState;
-            });
-        }
+        setActiveSeries(prev => {
+            const newState = prev.filter(s => s.id !== id);
+            updateLegendState(newState);
+            return newState;
+        });
     };
 
-    // 4. Controle de Timeframe (Zoom)
+    // Timeframe zoom control
     const handleTimeRange = (rangeLabel: string, days: number) => {
         setTimeframe(rangeLabel);
-        if (!chartInstance.current || activeSeries.length === 0) return;
 
-        if (days === 0) {
-            chartInstance.current.timeScale().fitContent();
-        } else {
-            // Pega a data mais recente de todas as séries
-            let maxDate = new Date(0);
-            activeSeries.forEach(s => {
-                const last = new Date(s.data[s.data.length - 1].date);
-                if (last > maxDate) maxDate = last;
-            });
-
-            const fromDate = new Date(maxDate);
-            fromDate.setDate(fromDate.getDate() - days);
-
-            chartInstance.current.timeScale().setVisibleRange({
-                from: fromDate.toISOString().split('T')[0],
-                to: maxDate.toISOString().split('T')[0],
-            });
+        if (days === 0 || activeSeries.length === 0) {
+            setZoomStart(0);
+            setZoomEnd(100);
+            return;
         }
+
+        // Find max date across all series
+        let maxDate = new Date(0);
+        activeSeries.forEach(s => {
+            const last = new Date(s.data[s.data.length - 1].date);
+            if (last > maxDate) maxDate = last;
+        });
+
+        // Calculate start percentage
+        const totalPoints = activeSeries[0]?.normalizedData.length || 0;
+        if (totalPoints === 0) return;
+
+        const fromDate = new Date(maxDate);
+        fromDate.setDate(fromDate.getDate() - days);
+
+        // Find approximate start index
+        const startIndex = activeSeries[0]?.normalizedData.findIndex(
+            d => new Date(d.time) >= fromDate
+        ) || 0;
+
+        const startPercent = (startIndex / totalPoints) * 100;
+        setZoomStart(Math.max(0, startPercent));
+        setZoomEnd(100);
     };
 
-    // Filter Dropdown Logic
+    // Filter Dropdown
     const filteredOptions = useMemo(() => {
-        if (!searchQuery) return allIndicators.slice(0, 50); 
-        return allIndicators.filter(i => 
+        if (!searchQuery) return allIndicators.slice(0, 50);
+        return allIndicators.filter(i =>
             i.label.toLowerCase().includes(searchQuery.toLowerCase())
         ).slice(0, 20);
     }, [allIndicators, searchQuery]);
 
+    // ECharts Options
+    const chartOptions = useMemo(() => {
+        if (activeSeries.length === 0) return {};
+
+        const series = activeSeries.map(s => ({
+            name: s.label,
+            type: 'line',
+            data: s.normalizedData.map(d => [d.time, d.value]),
+            lineStyle: { color: s.color, width: 2 },
+            itemStyle: { color: s.color },
+            showSymbol: false,
+            emphasis: { lineStyle: { width: 3 } }
+        }));
+
+        return {
+            backgroundColor: '#09090b',
+            animation: true,
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: '#18181b',
+                borderColor: '#27272a',
+                borderWidth: 1,
+                textStyle: { color: '#e4e4e7', fontSize: 11, fontFamily: 'Inter' },
+                axisPointer: {
+                    type: 'cross',
+                    lineStyle: { color: '#52525b' },
+                    crossStyle: { color: '#52525b' }
+                },
+                formatter: (params: any) => {
+                    if (!params || params.length === 0) return '';
+                    const date = new Date(params[0].axisValue);
+                    const formattedDate = date.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
+                    let html = `<div style="font-family: Inter; font-size: 11px;">
+                        <div style="color: #71717a; margin-bottom: 4px;">${formattedDate}</div>`;
+                    params.forEach((p: any) => {
+                        const val = p.value[1];
+                        const sign = val > 0 ? '+' : '';
+                        html += `<div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color};"></span>
+                            <span>${p.seriesName}:</span>
+                            <span style="font-weight: 600; color: #fff;">${sign}${val?.toFixed(2) || '--'}%</span>
+                        </div>`;
+                    });
+                    html += '</div>';
+                    return html;
+                }
+            },
+            legend: {
+                show: activeSeries.length > 1,
+                top: 10,
+                right: 260,
+                orient: 'horizontal',
+                textStyle: { color: '#71717a', fontSize: 10 },
+                icon: 'circle',
+                itemWidth: 8,
+                itemHeight: 8
+            },
+            grid: {
+                left: 10,
+                right: 230,
+                top: 50,
+                bottom: 60,
+                containLabel: true
+            },
+            xAxis: {
+                type: 'time',
+                axisLine: { lineStyle: { color: '#27272a' } },
+                axisTick: { lineStyle: { color: '#27272a' } },
+                axisLabel: {
+                    color: '#71717a',
+                    fontSize: 10,
+                    fontFamily: 'Inter',
+                    formatter: (value: number) => new Date(value).getFullYear().toString()
+                },
+                splitLine: { show: false }
+            },
+            yAxis: {
+                type: 'value',
+                position: 'right',
+                axisLine: { lineStyle: { color: '#27272a' } },
+                axisTick: { show: false },
+                axisLabel: {
+                    color: '#71717a',
+                    fontSize: 10,
+                    fontFamily: 'Inter',
+                    formatter: (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(0)}%`
+                },
+                splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } }
+            },
+            dataZoom: [
+                {
+                    type: 'inside',
+                    start: zoomStart,
+                    end: zoomEnd,
+                    minValueSpan: 3 * 30 * 24 * 3600 * 1000
+                },
+                {
+                    type: 'slider',
+                    show: true,
+                    height: 20,
+                    bottom: 10,
+                    start: zoomStart,
+                    end: zoomEnd,
+                    backgroundColor: '#09090b',
+                    fillerColor: 'rgba(16, 185, 129, 0.1)',
+                    borderColor: '#27272a',
+                    handleStyle: { color: '#10b981', borderColor: '#10b981' },
+                    textStyle: { color: '#71717a', fontSize: 10 },
+                    dataBackground: {
+                        lineStyle: { color: '#27272a' },
+                        areaStyle: { color: '#18181b' }
+                    }
+                }
+            ],
+            series
+        };
+    }, [activeSeries, zoomStart, zoomEnd]);
+
     return (
         <div className="flex flex-col h-full bg-[#09090b] text-zinc-300 font-sans relative">
-            
+
             {/* --- TOP BAR: CONTROLS & HEADER --- */}
             <div className="flex flex-col md:flex-row items-center justify-between p-3 border-b border-zinc-800 bg-[#0c0c0e] gap-4 z-20">
-                
+
                 {/* Seção Título */}
                 <div className="flex flex-col">
                     <h2 className="text-sm font-bold text-white flex items-center gap-2 uppercase tracking-wide">
@@ -394,11 +329,10 @@ export const ComparativeChart: React.FC = () => {
                         <button
                             key={tf.label}
                             onClick={() => handleTimeRange(tf.label, tf.days)}
-                            className={`px-3 py-1 text-[10px] font-bold rounded transition-all ${
-                                timeframe === tf.label 
-                                ? 'bg-zinc-700 text-white shadow-sm' 
-                                : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
-                            }`}
+                            className={`px-3 py-1 text-[10px] font-bold rounded transition-all ${timeframe === tf.label
+                                    ? 'bg-zinc-700 text-white shadow-sm'
+                                    : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800'
+                                }`}
                         >
                             {tf.label}
                         </button>
@@ -407,7 +341,7 @@ export const ComparativeChart: React.FC = () => {
 
                 {/* Seção Busca/Adicionar */}
                 <div className="relative w-full md:w-auto">
-                    <button 
+                    <button
                         onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                         className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-xs font-bold transition-colors w-full md:w-56 border ${isDropdownOpen ? 'bg-zinc-800 border-zinc-600 text-white' : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white'}`}
                     >
@@ -419,10 +353,10 @@ export const ComparativeChart: React.FC = () => {
                         <div className="absolute top-full right-0 mt-2 w-full md:w-80 bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl p-3 animate-in fade-in slide-in-from-top-2 z-50">
                             <div className="relative mb-3">
                                 <Search className="absolute left-3 top-2.5 text-zinc-500" size={14} />
-                                <input 
+                                <input
                                     autoFocus
-                                    type="text" 
-                                    placeholder="Buscar (ex: IPCA, PIB, Dólar)..." 
+                                    type="text"
+                                    placeholder="Buscar (ex: IPCA, PIB, Dólar)..."
                                     className="w-full bg-zinc-900 border border-zinc-800 text-white pl-9 pr-3 py-2 rounded text-xs focus:outline-none focus:border-emerald-500"
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -446,21 +380,21 @@ export const ComparativeChart: React.FC = () => {
             </div>
 
             <div className="flex flex-1 overflow-hidden relative">
-                
-                {/* --- FLOATING LEGEND (OVERLAY) --- */}
+
+                {/* --- FLOATING LEGEND --- */}
                 <div className="absolute top-4 left-4 z-10 bg-[#09090b]/80 backdrop-blur-sm border border-zinc-800 rounded-lg p-3 shadow-lg pointer-events-none max-w-[250px]">
                     <h4 className="text-[9px] font-bold text-zinc-500 uppercase mb-2 border-b border-zinc-800 pb-1">
-                        Valores no Cursor
+                        Variação Total
                     </h4>
                     <div className="space-y-1.5">
                         {legendValues.length === 0 ? (
-                            <span className="text-[10px] text-zinc-600 italic">Mova o mouse sobre o gráfico...</span>
+                            <span className="text-[10px] text-zinc-600 italic">Adicione indicadores...</span>
                         ) : (
                             legendValues.map((item, idx) => (
                                 <div key={idx} className="flex items-center justify-between gap-4">
                                     <div className="flex items-center gap-2 overflow-hidden">
                                         <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }}></div>
-                                        <span className="text-[10px] font-bold text-zinc-300 truncate" style={{color: item.color}}>
+                                        <span className="text-[10px] font-bold text-zinc-300 truncate" style={{ color: item.color }}>
                                             {item.label}
                                         </span>
                                     </div>
@@ -480,10 +414,28 @@ export const ComparativeChart: React.FC = () => {
                             <RefreshCw className="animate-spin text-emerald-500" size={32} />
                         </div>
                     )}
-                    <div ref={chartContainerRef} className="w-full h-full" />
-                    
+
+                    {activeSeries.length > 0 && (
+                        <ReactECharts
+                            ref={chartRef}
+                            option={chartOptions}
+                            style={{ width: '100%', height: '100%' }}
+                            notMerge={true}
+                            lazyUpdate={true}
+                        />
+                    )}
+
+                    {activeSeries.length === 0 && !loading && (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="text-center text-zinc-600">
+                                <TrendingUp size={48} className="mx-auto mb-4 opacity-30" />
+                                <p className="text-sm">Adicione indicadores para comparar</p>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Watermark */}
-                    <div className="absolute bottom-3 right-16 pointer-events-none opacity-30 flex items-center gap-2 text-zinc-600 text-[10px] font-mono">
+                    <div className="absolute bottom-3 right-[240px] pointer-events-none opacity-30 flex items-center gap-2 text-zinc-600 text-[10px] font-mono">
                         <MousePointer2 size={12} /> Scroll para Zoom | Clique e arraste para Mover
                     </div>
                 </div>
@@ -508,7 +460,7 @@ export const ComparativeChart: React.FC = () => {
                                                 {series.label}
                                             </span>
                                         </div>
-                                        <button 
+                                        <button
                                             onClick={() => removeSeries(series.id)}
                                             className="text-zinc-600 hover:text-rose-500 p-1 opacity-50 group-hover:opacity-100 transition-opacity"
                                             title="Remover"
@@ -522,7 +474,7 @@ export const ComparativeChart: React.FC = () => {
                     </div>
 
                     <div className="mt-auto p-3 bg-zinc-900/30 rounded border border-zinc-800/50 text-[9px] text-zinc-500 leading-relaxed">
-                        <strong className="block text-zinc-400 mb-1 flex items-center gap-1"><Info size={10}/> Info:</strong>
+                        <strong className="block text-zinc-400 mb-1 flex items-center gap-1"><Info size={10} /> Info:</strong>
                         Todos os indicadores são rebaseados para 0% no início da série histórica carregada para permitir a comparação de tendências relativas.
                     </div>
                 </div>
