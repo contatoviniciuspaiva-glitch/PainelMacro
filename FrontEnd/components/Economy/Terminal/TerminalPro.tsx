@@ -37,6 +37,8 @@ interface ChartSettings {
     gridColor: string;
     textColor: string;
     lineColor: string;
+    lineWidth?: number;
+    lineType?: 'solid' | 'dashed' | 'dotted';
     showGrid: boolean;
     showWatermark: boolean;
 }
@@ -91,6 +93,8 @@ const DEFAULT_SETTINGS: ChartSettings = {
     gridColor: '#18181b',
     textColor: '#71717a',
     lineColor: '#10b981',
+    lineWidth: 2,
+    lineType: 'solid',
     showGrid: true,
     showWatermark: true
 };
@@ -525,7 +529,11 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 name: selectedIndicator?.label || 'Principal',
                 type: 'line',
                 data: mainSeriesData,
-                lineStyle: { color: chartSettings.lineColor, width: 2 },
+                lineStyle: {
+                    color: chartSettings.lineColor,
+                    width: chartSettings.lineWidth || 2,
+                    type: chartSettings.lineType || 'solid'
+                },
                 itemStyle: { color: chartSettings.lineColor },
                 showSymbol: false,
                 smooth: false,
@@ -943,7 +951,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     )}
 
                     {/* Watermark Logo - positioned above X-axis */}
-                    <div className="absolute bottom-[70px] left-4 z-10 pointer-events-none opacity-80">
+                    <div className="absolute bottom-[45px] left-4 z-10 pointer-events-none opacity-80">
                         <Logo height={24} />
                     </div>
 
@@ -992,13 +1000,19 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                                 <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Espessura</span>
                                 <div className="flex gap-1">
                                     {[1, 2, 3, 4].map(width => {
+                                        const isMainSeries = lineCustomMenu.seriesName === selectedIndicator?.label;
                                         const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
-                                        const currentWidth = indicator?.lineWidth || 2;
+                                        const currentWidth = isMainSeries ? (chartSettings.lineWidth || 2) : (indicator?.lineWidth || 2);
+
                                         return (
                                             <button
                                                 key={width}
                                                 onClick={() => {
-                                                    if (indicator) updateIndicatorStyle(indicator.code, { lineWidth: width });
+                                                    if (isMainSeries) {
+                                                        setChartSettings(prev => ({ ...prev, lineWidth: width }));
+                                                    } else if (indicator) {
+                                                        updateIndicatorStyle(indicator.code, { lineWidth: width });
+                                                    }
                                                 }}
                                                 className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${currentWidth === width ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'}`}
                                             >
@@ -1018,13 +1032,19 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                                         { id: 'dashed', label: '╴ ╴ ╴' },
                                         { id: 'dotted', label: '• • •' }
                                     ].map(style => {
+                                        const isMainSeries = lineCustomMenu.seriesName === selectedIndicator?.label;
                                         const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
-                                        const currentStyle = indicator?.lineType || 'solid';
+                                        const currentStyle = isMainSeries ? (chartSettings.lineType || 'solid') : (indicator?.lineType || 'solid');
+
                                         return (
                                             <button
                                                 key={style.id}
                                                 onClick={() => {
-                                                    if (indicator) updateIndicatorStyle(indicator.code, { lineType: style.id as any });
+                                                    if (isMainSeries) {
+                                                        setChartSettings(prev => ({ ...prev, lineType: style.id as any }));
+                                                    } else if (indicator) {
+                                                        updateIndicatorStyle(indicator.code, { lineType: style.id as any });
+                                                    }
                                                 }}
                                                 className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${currentStyle === style.id ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'}`}
                                             >
