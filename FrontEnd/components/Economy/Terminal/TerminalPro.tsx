@@ -26,11 +26,7 @@ interface ActiveIndicator {
     lineType?: 'solid' | 'dashed' | 'dotted';
 }
 
-interface LineCustomization {
-    seriesName: string;
-    x: number;
-    y: number;
-}
+
 
 interface ChartSettings {
     bgColor: string;
@@ -107,11 +103,18 @@ interface ContextMenuProps {
     x: number;
     y: number;
     settings: ChartSettings;
+    activeIndicators: ActiveIndicator[];
+    selectedIndicator: MacroIndicator | null;
     onClose: () => void;
     onSettingsChange: (settings: ChartSettings) => void;
+    onUpdateIndicator: (code: number, changes: any) => void;
+    onRemoveIndicator: (code: number) => void;
 }
 
-const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, settings, onClose, onSettingsChange }) => {
+const ContextMenu: React.FC<ContextMenuProps> = ({
+    x, y, settings, activeIndicators, selectedIndicator,
+    onClose, onSettingsChange, onUpdateIndicator, onRemoveIndicator
+}) => {
     const menuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -127,128 +130,129 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, settings, onClose, onSe
     return (
         <div
             ref={menuRef}
-            className="fixed z-[100] bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl py-2 w-[280px] text-xs"
-            style={{ left: Math.min(x, window.innerWidth - 300), top: Math.min(y, window.innerHeight - 400) }}
+            className="fixed z-[100] bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl py-2 w-[300px] text-xs max-h-[80vh] overflow-y-auto"
+            style={{ left: Math.min(x, window.innerWidth - 320), top: Math.min(y, window.innerHeight - 500) }}
         >
             <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold border-b border-zinc-800">
-                Estilos Básicos do Gráfico
+                Séries e Customização
             </div>
 
-            {/* Background */}
-            <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-zinc-300">Fundo</span>
-                <div className="flex items-center gap-2">
-                    <select
-                        className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300"
-                        value="solid"
-                    >
-                        <option value="solid">Sólido</option>
-                    </select>
-                    <input
-                        type="color"
-                        value={settings.bgColor}
-                        onChange={(e) => onSettingsChange({ ...settings, bgColor: e.target.value })}
-                        className="w-6 h-6 rounded cursor-pointer"
-                    />
+            {/* Main Indicator */}
+            <div className="px-3 py-3 border-b border-zinc-800">
+                <div className="flex justify-between items-center mb-2">
+                    <span className="text-zinc-200 font-medium truncate w-full" title={selectedIndicator?.label}>
+                        {selectedIndicator?.label || 'Principal'}
+                    </span>
+                    <span className="text-[10px] text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Principal</span>
+                </div>
+
+                <div className="space-y-2">
+                    <div className="flex flex-wrap gap-1.5">
+                        {LINE_COLORS.slice(0, 10).map(color => (
+                            <button
+                                key={color}
+                                onClick={() => onSettingsChange({ ...settings, lineColor: color })}
+                                className={`w-5 h-5 rounded-full border-2 transition-all ${settings.lineColor === color ? 'border-white scale-110' : 'border-transparent hover:border-zinc-500'}`}
+                                style={{ backgroundColor: color }}
+                            />
+                        ))}
+                    </div>
+
+                    <div className="flex gap-2">
+                        <div className="flex bg-zinc-800 rounded p-0.5">
+                            {[1, 2, 3, 4].map(w => (
+                                <button
+                                    key={w}
+                                    onClick={() => onSettingsChange({ ...settings, lineWidth: w })}
+                                    className={`w-6 py-0.5 text-[10px] rounded ${settings.lineWidth === w ? 'bg-zinc-600 text-white' : 'text-zinc-500'}`}
+                                >
+                                    {w}px
+                                </button>
+                            ))}
+                        </div>
+                        <div className="flex bg-zinc-800 rounded p-0.5">
+                            {['solid', 'dashed', 'dotted'].map(t => (
+                                <button
+                                    key={t}
+                                    onClick={() => onSettingsChange({ ...settings, lineType: t as any })}
+                                    className={`px-2 py-0.5 text-[10px] rounded ${settings.lineType === t ? 'bg-zinc-600 text-white' : 'text-zinc-500'}`}
+                                >
+                                    {t === 'solid' ? '___' : t === 'dashed' ? '- -' : '...'}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {/* Grid Lines */}
-            <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-zinc-300">Linhas de grade</span>
-                <select
-                    className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300"
-                    value={settings.showGrid ? 'show' : 'none'}
-                    onChange={(e) => onSettingsChange({ ...settings, showGrid: e.target.value === 'show' })}
-                >
-                    <option value="show">Tracejada</option>
-                    <option value="none">Nenhum</option>
-                </select>
-            </div>
-
-            {/* Crosshair */}
-            <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-zinc-300">Mira</span>
-                <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 bg-zinc-700 rounded" />
-                    <div className="w-8 h-0.5 bg-zinc-400" />
+            {/* Comparisons */}
+            {activeIndicators.map(ind => (
+                <div key={ind.code} className="px-3 py-3 border-b border-zinc-800 bg-zinc-900/30">
+                    <div className="flex justify-between items-center mb-2">
+                        <span className="text-zinc-300 font-medium truncate w-[200px]" title={ind.label}>{ind.label}</span>
+                        <button onClick={() => onRemoveIndicator(ind.code)} className="text-zinc-500 hover:text-rose-500 transition-colors">
+                            <Trash2 size={13} />
+                        </button>
+                    </div>
+                    <div className="space-y-2">
+                        <div className="flex flex-wrap gap-1.5">
+                            {LINE_COLORS.slice(0, 10).map(color => (
+                                <button
+                                    key={color}
+                                    onClick={() => onUpdateIndicator(ind.code, { color })}
+                                    className={`w-5 h-5 rounded-full border-2 transition-all ${ind.color === color ? 'border-white scale-110' : 'border-transparent hover:border-zinc-500'}`}
+                                    style={{ backgroundColor: color }}
+                                />
+                            ))}
+                        </div>
+                        <div className="flex gap-2">
+                            <div className="flex bg-zinc-800 rounded p-0.5">
+                                {[1, 2, 3, 4].map(w => (
+                                    <button
+                                        key={w}
+                                        onClick={() => onUpdateIndicator(ind.code, { lineWidth: w })}
+                                        className={`w-6 py-0.5 text-[10px] rounded ${(ind.lineWidth || 2) === w ? 'bg-zinc-600 text-white' : 'text-zinc-500'}`}
+                                    >
+                                        {w}px
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="flex bg-zinc-800 rounded p-0.5">
+                                {['solid', 'dashed', 'dotted'].map(t => (
+                                    <button
+                                        key={t}
+                                        onClick={() => onUpdateIndicator(ind.code, { lineType: t as any })}
+                                        className={`px-2 py-0.5 text-[10px] rounded ${(ind.lineType || 'solid') === t ? 'bg-zinc-600 text-white' : 'text-zinc-500'}`}
+                                    >
+                                        {t === 'solid' ? '___' : t === 'dashed' ? '- -' : '...'}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
                 </div>
+            ))}
+
+            <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold mt-2">
+                Opções Globais
             </div>
 
-            {/* Watermark */}
-            <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-zinc-300">Marca d'água</span>
-                <select
-                    className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300"
-                    value={settings.showWatermark ? 'show' : 'none'}
-                    onChange={(e) => onSettingsChange({ ...settings, showWatermark: e.target.value === 'show' })}
-                >
-                    <option value="show">Cotação</option>
-                    <option value="none">Nenhum</option>
-                </select>
-            </div>
-
-            <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold border-t border-b border-zinc-800 mt-2">
-                Cor da Linha do Gráfico
-            </div>
-
-            {/* Line Color */}
-            <div className="px-3 py-3 flex flex-wrap gap-2">
-                {LINE_COLORS.map(color => (
-                    <button
-                        key={color}
-                        onClick={() => onSettingsChange({ ...settings, lineColor: color })}
-                        className={`w-7 h-7 rounded-full border-2 transition-all ${settings.lineColor === color ? 'border-white scale-110' : 'border-transparent hover:border-zinc-500'
-                            }`}
-                        style={{ backgroundColor: color }}
-                    />
-                ))}
-            </div>
-
-            <div className="px-3 py-2 text-[10px] text-zinc-500 uppercase font-bold border-t border-zinc-800">
-                Escalas
-            </div>
-
-            {/* Text Color */}
-            <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-zinc-300">Texto</span>
-                <div className="flex items-center gap-2">
-                    <input
-                        type="color"
-                        value={settings.textColor}
-                        onChange={(e) => onSettingsChange({ ...settings, textColor: e.target.value })}
-                        className="w-6 h-6 rounded cursor-pointer"
-                    />
-                    <select className="bg-zinc-800 border border-zinc-700 rounded px-2 py-1 text-zinc-300">
-                        <option>12</option>
-                        <option>14</option>
-                    </select>
-                </div>
-            </div>
-
-            {/* Grid Color */}
-            <div className="px-3 py-2 flex items-center justify-between">
-                <span className="text-zinc-300">Linhas</span>
-                <input
-                    type="color"
-                    value={settings.gridColor}
-                    onChange={(e) => onSettingsChange({ ...settings, gridColor: e.target.value })}
-                    className="w-6 h-6 rounded cursor-pointer"
-                />
-            </div>
-
-            <div className="border-t border-zinc-800 mt-2 pt-2 px-3 flex justify-end gap-2">
-                <button
-                    onClick={onClose}
-                    className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-xs font-medium transition-colors"
-                >
-                    Fechar
+            <div className="px-3 py-1 flex items-center justify-between">
+                <span className="text-zinc-400">Linhas de grade</span>
+                <button onClick={() => onSettingsChange({ ...settings, showGrid: !settings.showGrid })} className={`text-[10px] px-2 py-1 rounded ${settings.showGrid ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-500'}`}>
+                    {settings.showGrid ? 'Visível' : 'Oculto'}
                 </button>
-                <button
-                    onClick={() => onSettingsChange(DEFAULT_SETTINGS)}
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-medium transition-colors"
-                >
-                    Restaurar
+            </div>
+            <div className="px-3 py-1 flex items-center justify-between">
+                <span className="text-zinc-400">Marca d'água</span>
+                <button onClick={() => onSettingsChange({ ...settings, showWatermark: !settings.showWatermark })} className={`text-[10px] px-2 py-1 rounded ${settings.showWatermark ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-500'}`}>
+                    {settings.showWatermark ? 'Visível' : 'Oculto'}
+                </button>
+            </div>
+
+            <div className="border-t border-zinc-800 mt-2 pt-2 px-3 flex justify-end">
+                <button onClick={onClose} className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-xs font-medium transition-colors">
+                    Fechar
                 </button>
             </div>
         </div>
@@ -297,7 +301,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
     // Line Customization Menu
-    const [lineCustomMenu, setLineCustomMenu] = useState<LineCustomization | null>(null);
+
 
     // Favorites/Watchlist
     const [favorites, setFavorites] = useState<number[]>([433, 4189, 28763, 22099]);
@@ -415,19 +419,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         ));
     };
 
-    const handleChartClick = (params: any) => {
-        if (params.componentType === 'series') {
-            const seriesName = params.seriesName;
-            const event = params.event?.event;
-            if (event) {
-                setLineCustomMenu({
-                    seriesName,
-                    x: event.clientX || event.pageX,
-                    y: event.clientY || event.pageY
-                });
-            }
-        }
-    };
+
 
     const handleRecessionToggle = async () => {
         const newState = !showRecessions;
@@ -463,18 +455,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     }, []);
 
     // Close line menu on outside click
-    useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (lineCustomMenu) {
-                const target = e.target as HTMLElement;
-                if (!target.closest('.line-custom-menu')) {
-                    setLineCustomMenu(null);
-                }
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [lineCustomMenu]);
+
 
     // Load favorites data
     useEffect(() => {
@@ -745,6 +726,10 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     settings={chartSettings}
                     onClose={() => setContextMenu(null)}
                     onSettingsChange={setChartSettings}
+                    activeIndicators={activeIndicators}
+                    selectedIndicator={selectedIndicator}
+                    onUpdateIndicator={updateIndicatorStyle}
+                    onRemoveIndicator={(code) => setActiveIndicators(prev => prev.filter(ind => ind.code !== code))}
                 />
             )}
 
@@ -944,9 +929,6 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                             style={{ width: '100%', height: '100%' }}
                             notMerge={true}
                             lazyUpdate={true}
-                            onEvents={{
-                                click: handleChartClick
-                            }}
                         />
                     )}
 
@@ -955,123 +937,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         <Logo height={24} />
                     </div>
 
-                    {/* Line Customization Menu */}
-                    {lineCustomMenu && (
-                        <div
-                            className="fixed z-[200] bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl p-3 w-[220px]"
-                            style={{ left: Math.min(lineCustomMenu.x, window.innerWidth - 240), top: Math.min(lineCustomMenu.y, window.innerHeight - 300) }}
-                        >
-                            <div className="flex items-center justify-between mb-3">
-                                <span className="text-xs font-bold text-zinc-300 truncate max-w-[150px]">{lineCustomMenu.seriesName}</span>
-                                <button onClick={() => setLineCustomMenu(null)} className="text-zinc-500 hover:text-white">
-                                    <X size={14} />
-                                </button>
-                            </div>
 
-                            {/* Color Picker */}
-                            <div className="mb-3">
-                                <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Cor da Linha</span>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {LINE_COLORS.map(color => {
-                                        const isMainSeries = lineCustomMenu.seriesName === selectedIndicator?.label;
-                                        const currentColor = isMainSeries ? chartSettings.lineColor :
-                                            activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName)?.color;
-                                        return (
-                                            <button
-                                                key={color}
-                                                onClick={() => {
-                                                    if (isMainSeries) {
-                                                        setChartSettings(prev => ({ ...prev, lineColor: color }));
-                                                    } else {
-                                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
-                                                        if (indicator) updateIndicatorStyle(indicator.code, { color });
-                                                    }
-                                                }}
-                                                className={`w-6 h-6 rounded-full border-2 transition-all ${currentColor === color ? 'border-white scale-110' : 'border-transparent hover:border-zinc-500'}`}
-                                                style={{ backgroundColor: color }}
-                                            />
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            {/* Line Width */}
-                            <div className="mb-3">
-                                <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Espessura</span>
-                                <div className="flex gap-1">
-                                    {[1, 2, 3, 4].map(width => {
-                                        const isMainSeries = lineCustomMenu.seriesName === selectedIndicator?.label;
-                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
-                                        const currentWidth = isMainSeries ? (chartSettings.lineWidth || 2) : (indicator?.lineWidth || 2);
-
-                                        return (
-                                            <button
-                                                key={width}
-                                                onClick={() => {
-                                                    if (isMainSeries) {
-                                                        setChartSettings(prev => ({ ...prev, lineWidth: width }));
-                                                    } else if (indicator) {
-                                                        updateIndicatorStyle(indicator.code, { lineWidth: width });
-                                                    }
-                                                }}
-                                                className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${currentWidth === width ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'}`}
-                                            >
-                                                {width}px
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            {/* Line Style */}
-                            <div className="mb-2">
-                                <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Estilo</span>
-                                <div className="flex gap-1">
-                                    {[
-                                        { id: 'solid', label: '━━━' },
-                                        { id: 'dashed', label: '╴ ╴ ╴' },
-                                        { id: 'dotted', label: '• • •' }
-                                    ].map(style => {
-                                        const isMainSeries = lineCustomMenu.seriesName === selectedIndicator?.label;
-                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
-                                        const currentStyle = isMainSeries ? (chartSettings.lineType || 'solid') : (indicator?.lineType || 'solid');
-
-                                        return (
-                                            <button
-                                                key={style.id}
-                                                onClick={() => {
-                                                    if (isMainSeries) {
-                                                        setChartSettings(prev => ({ ...prev, lineType: style.id as any }));
-                                                    } else if (indicator) {
-                                                        updateIndicatorStyle(indicator.code, { lineType: style.id as any });
-                                                    }
-                                                }}
-                                                className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${currentStyle === style.id ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'}`}
-                                            >
-                                                {style.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            {/* Remove Indicator Button (only for comparisons) */}
-                            {lineCustomMenu.seriesName !== selectedIndicator?.label && (
-                                <button
-                                    onClick={() => {
-                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
-                                        if (indicator) {
-                                            removeComparison(indicator.code);
-                                            setLineCustomMenu(null);
-                                        }
-                                    }}
-                                    className="w-full mt-2 py-1.5 rounded text-xs font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors"
-                                >
-                                    Remover Indicador
-                                </button>
-                            )}
-                        </div>
-                    )}
                 </div>
 
                 {/* BOTTOM BAR - Timeframes left, Date/Time right */}
