@@ -22,6 +22,14 @@ interface ActiveIndicator {
     label: string;
     color: string;
     data: any[];
+    lineWidth?: number;
+    lineType?: 'solid' | 'dashed' | 'dotted';
+}
+
+interface LineCustomization {
+    seriesName: string;
+    x: number;
+    y: number;
 }
 
 interface ChartSettings {
@@ -284,6 +292,9 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     // Context Menu
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
 
+    // Line Customization Menu
+    const [lineCustomMenu, setLineCustomMenu] = useState<LineCustomization | null>(null);
+
     // Favorites/Watchlist
     const [favorites, setFavorites] = useState<number[]>([433, 4189, 28763, 22099]);
     const [favoritesData, setFavoritesData] = useState<Record<number, { value: number; yoy: number | null; acum_12m: number | null }>>({});
@@ -394,6 +405,26 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         setActiveIndicators(prev => prev.filter(ai => ai.code !== code));
     };
 
+    const updateIndicatorStyle = (code: number, updates: Partial<ActiveIndicator>) => {
+        setActiveIndicators(prev => prev.map(ai =>
+            ai.code === code ? { ...ai, ...updates } : ai
+        ));
+    };
+
+    const handleChartClick = (params: any) => {
+        if (params.componentType === 'series') {
+            const seriesName = params.seriesName;
+            const event = params.event?.event;
+            if (event) {
+                setLineCustomMenu({
+                    seriesName,
+                    x: event.clientX || event.pageX,
+                    y: event.clientY || event.pageY
+                });
+            }
+        }
+    };
+
     const handleRecessionToggle = async () => {
         const newState = !showRecessions;
         setShowRecessions(newState);
@@ -426,6 +457,20 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         loadMainData(target);
         fetchAllIndicatorsMetadata().then(list => { if (list.length) setIndicatorsList(list); });
     }, []);
+
+    // Close line menu on outside click
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (lineCustomMenu) {
+                const target = e.target as HTMLElement;
+                if (!target.closest('.line-custom-menu')) {
+                    setLineCustomMenu(null);
+                }
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [lineCustomMenu]);
 
     // Load favorites data
     useEffect(() => {
@@ -510,7 +555,11 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 name: ai.label,
                 type: 'line',
                 data: comparisonData.length > 0 ? comparisonData : ai.data.map((d: any) => [d.time, d.value]),
-                lineStyle: { color: ai.color, width: 2 },
+                lineStyle: {
+                    color: ai.color,
+                    width: ai.lineWidth || 2,
+                    type: ai.lineType || 'solid'
+                },
                 itemStyle: { color: ai.color },
                 showSymbol: false,
                 yAxisIndex: 1
@@ -565,9 +614,9 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             legend: { show: false },
             grid: {
                 left: 10,
-                right: 70,
-                top: 60,
-                bottom: 30,
+                right: 5,
+                top: 50,
+                bottom: 20,
                 containLabel: true
             },
             xAxis: {
@@ -887,13 +936,122 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                             style={{ width: '100%', height: '100%' }}
                             notMerge={true}
                             lazyUpdate={true}
+                            onEvents={{
+                                click: handleChartClick
+                            }}
                         />
                     )}
 
-                    {/* Watermark Logo - positioned in chart area */}
-                    <div className="absolute bottom-3 left-3 z-10 pointer-events-none opacity-70">
-                        <Logo height={18} />
+                    {/* Watermark Logo - positioned above X-axis */}
+                    <div className="absolute bottom-[70px] left-4 z-10 pointer-events-none opacity-80">
+                        <Logo height={24} />
                     </div>
+
+                    {/* Line Customization Menu */}
+                    {lineCustomMenu && (
+                        <div
+                            className="fixed z-[200] bg-[#18181b] border border-zinc-700 rounded-lg shadow-2xl p-3 w-[220px]"
+                            style={{ left: Math.min(lineCustomMenu.x, window.innerWidth - 240), top: Math.min(lineCustomMenu.y, window.innerHeight - 300) }}
+                        >
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-bold text-zinc-300 truncate max-w-[150px]">{lineCustomMenu.seriesName}</span>
+                                <button onClick={() => setLineCustomMenu(null)} className="text-zinc-500 hover:text-white">
+                                    <X size={14} />
+                                </button>
+                            </div>
+
+                            {/* Color Picker */}
+                            <div className="mb-3">
+                                <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Cor da Linha</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {LINE_COLORS.map(color => {
+                                        const isMainSeries = lineCustomMenu.seriesName === selectedIndicator?.label;
+                                        const currentColor = isMainSeries ? chartSettings.lineColor :
+                                            activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName)?.color;
+                                        return (
+                                            <button
+                                                key={color}
+                                                onClick={() => {
+                                                    if (isMainSeries) {
+                                                        setChartSettings(prev => ({ ...prev, lineColor: color }));
+                                                    } else {
+                                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
+                                                        if (indicator) updateIndicatorStyle(indicator.code, { color });
+                                                    }
+                                                }}
+                                                className={`w-6 h-6 rounded-full border-2 transition-all ${currentColor === color ? 'border-white scale-110' : 'border-transparent hover:border-zinc-500'}`}
+                                                style={{ backgroundColor: color }}
+                                            />
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Line Width */}
+                            <div className="mb-3">
+                                <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Espessura</span>
+                                <div className="flex gap-1">
+                                    {[1, 2, 3, 4].map(width => {
+                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
+                                        const currentWidth = indicator?.lineWidth || 2;
+                                        return (
+                                            <button
+                                                key={width}
+                                                onClick={() => {
+                                                    if (indicator) updateIndicatorStyle(indicator.code, { lineWidth: width });
+                                                }}
+                                                className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${currentWidth === width ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'}`}
+                                            >
+                                                {width}px
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Line Style */}
+                            <div className="mb-2">
+                                <span className="text-[10px] text-zinc-500 uppercase mb-1.5 block">Estilo</span>
+                                <div className="flex gap-1">
+                                    {[
+                                        { id: 'solid', label: '━━━' },
+                                        { id: 'dashed', label: '╴ ╴ ╴' },
+                                        { id: 'dotted', label: '• • •' }
+                                    ].map(style => {
+                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
+                                        const currentStyle = indicator?.lineType || 'solid';
+                                        return (
+                                            <button
+                                                key={style.id}
+                                                onClick={() => {
+                                                    if (indicator) updateIndicatorStyle(indicator.code, { lineType: style.id as any });
+                                                }}
+                                                className={`flex-1 py-1.5 rounded text-xs font-medium transition-colors ${currentStyle === style.id ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'}`}
+                                            >
+                                                {style.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Remove Indicator Button (only for comparisons) */}
+                            {lineCustomMenu.seriesName !== selectedIndicator?.label && (
+                                <button
+                                    onClick={() => {
+                                        const indicator = activeIndicators.find(ai => ai.label === lineCustomMenu.seriesName);
+                                        if (indicator) {
+                                            removeComparison(indicator.code);
+                                            setLineCustomMenu(null);
+                                        }
+                                    }}
+                                    className="w-full mt-2 py-1.5 rounded text-xs font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                                >
+                                    Remover Indicador
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* BOTTOM BAR - Timeframes left, Date/Time right */}
@@ -945,7 +1103,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     {/* Watchlist Header - Updated columns */}
                     <div className="grid grid-cols-5 gap-1 px-2 py-1.5 text-[9px] text-zinc-600 uppercase border-b border-zinc-800">
                         <span className="col-span-2">Símbolo</span>
-                        <span className="text-right">Preço</span>
+                        <span className="text-right">Último Valor</span>
                         <span className="text-right">YoY</span>
                         <span className="text-right">12M</span>
                     </div>
@@ -959,6 +1117,19 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         ) : (
                             favoriteIndicators.map(ind => {
                                 const data = favoritesData[ind.code];
+
+                                // Format Value Logic
+                                let formattedValue = '--';
+                                if (data?.value !== undefined) {
+                                    if (Math.abs(data.value) >= 1_000_000) {
+                                        formattedValue = (data.value / 1_000_000).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + 'M';
+                                    } else if (ind.unit === '%') {
+                                        formattedValue = data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+                                    } else {
+                                        formattedValue = data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                    }
+                                }
+
                                 return (
                                     <button
                                         key={ind.code}
@@ -969,7 +1140,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                                             {ind.label.length > 12 ? ind.label.substring(0, 12) + '...' : ind.label}
                                         </span>
                                         <span className="text-right text-zinc-400 font-mono">
-                                            {data?.value !== undefined ? data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--'}
+                                            {formattedValue}
                                         </span>
                                         <span className={`text-right font-mono ${data?.yoy != null ? (data.yoy >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
                                             {data?.yoy != null ? `${data.yoy >= 0 ? '+' : ''}${data.yoy.toFixed(1)}%` : '--'}
