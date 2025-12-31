@@ -20,4 +20,8 @@ supabase
 gotrue
 numpy
 python-bcb
+
 python-dotenv
+statsmodels
+arch
+scikit-learn

@@ -1,92 +1,312 @@
 [
     {
-        "Date": "Monday, December 29, 2025",
-        "Time": "06:00",
-        "Currency": "EUR",
-        "Impact": "Medium",
-        "Event": "France Jobseekers Total  (Nov)",
-        "Actual": "3,129.3K",
-        "Forecast": "",
-        "Previous": "3,150.8K"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "06:00",
-        "Currency": "BRL",
-        "Impact": "Low",
-        "Event": "IGP-M Inflation Index (MoM)  (Dec)",
-        "Actual": "-0.01%",
-        "Forecast": "0.15%",
-        "Previous": "0.27%"
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "06:25",
-        "Currency": "BRL",
-        "Impact": "Low",
-        "Event": "BCB Focus Market Readout",
-        "Actual": "",
-        "Forecast": "",
-        "Previous": ""
-    },
-    {
-        "Date": "Monday, December 29, 2025",
-        "Time": "10:00",
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "08:30",
         "Currency": "USD",
         "Impact": "Medium",
-        "Event": "Pending Home Sales (MoM)  (Nov)",
-        "Actual": "3.3%",
-        "Forecast": "1.0%",
-        "Previous": "2.4%"
+        "Event": "Continuing Jobless Claims",
+        "Actual": "1,866K",
+        "Forecast": "",
+        "Previous": "1,913K"
     },
     {
-        "Date": "Monday, December 29, 2025",
-        "Time": "10:00",
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "08:30",
+        "Currency": "USD",
+        "Impact": "High",
+        "Event": "Initial Jobless Claims",
+        "Actual": "199K",
+        "Forecast": "219K",
+        "Previous": "215K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "08:30",
         "Currency": "USD",
         "Impact": "Low",
-        "Event": "Pending Home Sales Index  (Nov)",
-        "Actual": "79.2",
+        "Event": "Jobless Claims 4-Week Avg.",
+        "Actual": "218.75K",
         "Forecast": "",
-        "Previous": "76.7"
+        "Previous": "217.00K"
     },
     {
-        "Date": "Monday, December 29, 2025",
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "High",
+        "Event": "Crude Oil Inventories",
+        "Actual": "-1.934M",
+        "Forecast": "0.500M",
+        "Previous": "0.405M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
         "Time": "10:30",
         "Currency": "USD",
         "Impact": "Low",
-        "Event": "Dallas Fed Mfg Business Index  (Dec)",
-        "Actual": "-10.9",
+        "Event": "EIA Refinery Crude Runs  (WoW)",
+        "Actual": "0.071M",
         "Forecast": "",
-        "Previous": "-10.4"
+        "Previous": "-0.212M"
     },
     {
-        "Date": "Monday, December 29, 2025",
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "Crude Oil Imports",
+        "Actual": "-0.957M",
+        "Forecast": "",
+        "Previous": "0.609M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Medium",
+        "Event": "Cushing Crude Oil Inventories",
+        "Actual": "0.543M",
+        "Forecast": "",
+        "Previous": "0.707M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "Distillate Fuel Production",
+        "Actual": "-0.076M",
+        "Forecast": "",
+        "Previous": "0.107M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "EIA Weekly Distillates Stocks",
+        "Actual": "4.977M",
+        "Forecast": "2.000M",
+        "Previous": "0.202M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "Gasoline Production",
+        "Actual": "-0.352M",
+        "Forecast": "",
+        "Previous": "0.215M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "Heating Oil Stockpiles",
+        "Actual": "0.134M",
+        "Forecast": "",
+        "Previous": "-0.399M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "EIA Weekly Refinery Utilization Rates (WoW)",
+        "Actual": "0.1%",
+        "Forecast": "",
+        "Previous": "-0.2%"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "10:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "Gasoline Inventories",
+        "Actual": "5.845M",
+        "Forecast": "2.000M",
+        "Previous": "2.862M"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
         "Time": "11:30",
         "Currency": "USD",
         "Impact": "Low",
-        "Event": "3-Month Bill Auction",
-        "Actual": "3.570%",
+        "Event": "4-Week Bill Auction",
+        "Actual": "3.590%",
         "Forecast": "",
-        "Previous": "3.560%"
+        "Previous": "3.570%"
     },
     {
-        "Date": "Monday, December 29, 2025",
+        "Date": "Wednesday, December 31, 2025",
         "Time": "11:30",
         "Currency": "USD",
         "Impact": "Low",
-        "Event": "6-Month Bill Auction",
-        "Actual": "3.500%",
+        "Event": "8-Week Bill Auction",
+        "Actual": "3.580%",
         "Forecast": "",
-        "Previous": "3.485%"
+        "Previous": "3.585%"
     },
     {
-        "Date": "Monday, December 29, 2025",
+        "Date": "Wednesday, December 31, 2025",
         "Time": "12:00",
         "Currency": "USD",
         "Impact": "Low",
         "Event": "Natural Gas Storage",
-        "Actual": "-166B",
-        "Forecast": "-169B",
-        "Previous": "-167B"
+        "Actual": "-38B",
+        "Forecast": "-51B",
+        "Previous": "-166B"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "GBP",
+        "Impact": "Medium",
+        "Event": "CFTC GBP speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "-48.5K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Aluminium speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "-2.3K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Copper speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "64.8K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Corn speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "14.7K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Medium",
+        "Event": "CFTC Crude Oil speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "54.9K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Medium",
+        "Event": "CFTC Gold speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "234.0K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Medium",
+        "Event": "CFTC Nasdaq 100 speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "46.4K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Natural Gas speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "-128.0K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Medium",
+        "Event": "CFTC S&P 500 speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "-166.0K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Silver speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "36.4K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Soybeans speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "192.9K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "USD",
+        "Impact": "Low",
+        "Event": "CFTC Wheat speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "-50.2K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "BRL",
+        "Impact": "Medium",
+        "Event": "CFTC BRL speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "48.0K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "JPY",
+        "Impact": "Medium",
+        "Event": "CFTC JPY speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "-2.9K"
+    },
+    {
+        "Date": "Wednesday, December 31, 2025",
+        "Time": "15:30",
+        "Currency": "EUR",
+        "Impact": "Medium",
+        "Event": "CFTC EUR speculative net positions",
+        "Actual": "",
+        "Forecast": "",
+        "Previous": "144.9K"
     }
 ]

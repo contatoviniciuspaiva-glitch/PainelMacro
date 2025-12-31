@@ -66,6 +66,9 @@ CODIGO_RES_PRIMARIO_PIB = 5793
 CODIGOS_AGREGADOS = [1788, 27791, 27810] # Base, M1, M2
 CODIGO_SELIC_ANUALIZADA = 4189
 
+# --- CRÉDITO ---
+CODIGOS_CREDITO_JUROS = [432, 1178] # Meta Selic, Selic Real
+
 # --- SETOR EXTERNO ---
 CODIGOS_EXTERNO_ORIGINAL = [22708, 22709, 22720, 22721]
 CODIGOS_EXTERNO_SOMA12M = [22701, 22800, 22838, 22863, 22865, 22885, 22886, 22887]
@@ -198,6 +201,9 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['acum_12m'] = None
 
     elif series_code == CODIGO_SELIC_ANUALIZADA:
+        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    elif series_code in CODIGOS_CREDITO_JUROS:
         df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
 
     # -------------------------------------------------------------------------
@@ -625,6 +631,12 @@ def run_etl():
         
         cur.execute("SELECT series_code, display_name, format_type FROM series_metadata WHERE active = true")
         rows = cur.fetchall()
+        
+        # --- NOVIDADE: FORÇAR INCLUSÃO DE CRÍTICOS (SELIC 432, 1178) SE FALTAR ---
+        existing_codes = [r[0] for r in rows]
+        if 432 not in existing_codes: rows.append((432, 'Meta Selic', 'percent'))
+        if 1178 not in existing_codes: rows.append((1178, 'Selic Real', 'percent'))
+
         print(f"🔎 [2] Lista de tarefas: {len(rows)} indicadores.")
 
         # Datas de corte
@@ -643,6 +655,9 @@ def run_etl():
                 # --- DOWNLOAD ---
                 df = None
                 
+                # ========================================
+                # BCB/SGS INDICATORS (Standard)
+                # ========================================
                 # Tratamento Meta de Inflação (Anual -> Mensal)
                 if codigo == CODIGO_META:
                     df = sgs.get([codigo], start='2000-01-01')

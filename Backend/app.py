@@ -40,6 +40,7 @@ from sqlalchemy import create_engine, text
 
 # --- IMPORTAÇÕES LOCAIS ---
 from updater import cache, fetch_market_data, get_fed_radar_logic, get_news_radar_logic
+from econometrics_engine import MacroSanitizer, EconometricModels
 from scraper_investing import get_investing_calendar
 
 # ==============================================================================
@@ -502,14 +503,185 @@ def force_update_bcb():
         return {"status": "erro", "mensagem": str(e)}
 
 # ==============================================================================
+# ECONOMETRICS API ENDPOINTS
+# ==============================================================================
+
+def get_series_data(code: int) -> pd.Series:
+    """Helper: Fetches time series from DB and returns as pd.Series"""
+    if not engine:
+        raise HTTPException(status_code=500, detail="Database engine not connected")
+    
+    query = text("""
+        SELECT date, value 
+        FROM economic_data 
+        WHERE series_code = :code 
+        ORDER BY date ASC
+    """)
+    
+    with engine.connect() as conn:
+        df = pd.read_sql(query, conn, params={"code": code})
+    
+    if df.empty:
+        return pd.Series()
+        
+    df['date'] = pd.to_datetime(df['date'])
+    df.set_index('date', inplace=True)
+    return df['value']
+
+class HPFilterRequest(BaseModel):
+    code: int
+    lamb: float = 14400
+
+@app.post("/api/econometrics/hp_filter")
+def api_hp_filter(req: HPFilterRequest):
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+        
+    try:
+        # 1. Sanitize
+        # Optional: Deflate if nominal? For now assuming simple usage
+        
+        # 2. Run Model
+        result = EconometricModels.calculate_output_gap(series, req.lamb)
+        
+        # 3. Format Response
+        df_res = pd.DataFrame(result)
+        # Reset index to string for JSON
+        df_res.index = df_res.index.strftime('%Y-%m-%d')
+        return df_res.to_dict()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class GrangerRequest(BaseModel):
+    target_code: int
+    predictor_code: int
+    max_lag: int = 6
+
+@app.post("/api/econometrics/granger")
+def api_granger(req: GrangerRequest):
+    target = get_series_data(req.target_code)
+    predictor = get_series_data(req.predictor_code)
+    
+    if target.empty or predictor.empty:
+        raise HTTPException(status_code=404, detail="One or both series not found")
+        
+    try:
+        # Sanitize: Make Stationary logic
+        t_stat = MacroSanitizer.make_stationary(target)
+        p_stat = MacroSanitizer.make_stationary(predictor)
+        
+        result = EconometricModels.detect_lead_lag(t_stat, p_stat, req.max_lag)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class VarIrfRequest(BaseModel):
+    codes: list[int]
+    shock_idx: int # Index in the codes list
+    response_idx: int # Index in the codes list
+    periods: int = 24
+
+@app.post("/api/econometrics/var_irf")
+def api_var_irf(req: VarIrfRequest):
+    data_frames = []
+    
+    # Check bounds
+    if req.shock_idx >= len(req.codes) or req.response_idx >= len(req.codes):
+        raise HTTPException(status_code=400, detail="Index out of bounds")
+
+    col_names = []
+    for i, code in enumerate(req.codes):
+        s = get_series_data(code)
+        if s.empty: continue
+        
+        # Stationary transform is crucial for VAR
+        s_stat = MacroSanitizer.make_stationary(s)
+        s_stat.name = f"var_{i}" # Temp name for alignment
+        data_frames.append(s_stat)
+        col_names.append(f"var_{i}")
+
+    if not data_frames:
+        raise HTTPException(status_code=404, detail="No valid series found")
+
+    df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+    
+    if df_multi.empty:
+        raise HTTPException(status_code=400, detail="Empty intersection of series dates")
+
+    try:
+        # Identify column names for shock/response based on temp names
+        shock_col = f"var_{req.shock_idx}"
+        resp_col = f"var_{req.response_idx}"
+        
+        result = EconometricModels.simulate_shock(
+            df_multi, 
+            shock_col=shock_col, 
+            response_col=resp_col, 
+            periods=req.periods
+        )
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class GarchRequest(BaseModel):
+    code: int
+
+@app.post("/api/econometrics/garch")
+def api_garch(req: GarchRequest):
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found")
+        
+    try:
+        # GARCH works on returns
+        returns = MacroSanitizer.make_stationary(series, method='log_diff')
+        vol = EconometricModels.measure_volatility_regime(returns)
+        
+        # Format
+        if vol.empty:
+             return {"error": "GARCH failed to converge"}
+             
+        # Convert Series to dict {date: val}
+        vol.index = vol.index.strftime('%Y-%m-%d')
+        return vol.to_dict()
+    except Exception as e:
+         raise HTTPException(status_code=500, detail=str(e))
+
+class PCARequest(BaseModel):
+    codes: list[int]
+
+@app.post("/api/econometrics/pca")
+def api_pca(req: PCARequest):
+    data_frames = []
+    for code in req.codes:
+        s = get_series_data(code)
+        if not s.empty:
+            data_frames.append(s)
+            
+    if not data_frames:
+        raise HTTPException(status_code=404, detail="No series data found")
+        
+    try:
+        # Merge
+        df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+        
+        # PCA on levels or changes? Ideally levels for "Activity Index", 
+        # but often stationary for rigorous analysis. 
+        # User prompt suggested "Activity Index", usually done on standardized levels or YoY growth.
+        # Let's assume standardizing levels (Sanitizer handles StandardScaler inside the model method)
+        
+        result = EconometricModels.generate_proprietary_index(df_multi)
+        
+        result.index = result.index.strftime('%Y-%m-%d')
+        return result.to_dict()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ==============================================================================
 # INICIALIZAÇÃO
 # ==============================================================================
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 10000))
     uvicorn.run("app:app", host="0.0.0.0", port=port)
-
-
-
-
-

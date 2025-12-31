@@ -575,7 +575,10 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 const StatBox = ({ label, value, unit, date, highlight = false }: any) => (
     <div className={`flex flex-col px-4 py-2 rounded border min-w-[120px] ${highlight ? 'bg-zinc-900 border-zinc-700' : 'border-zinc-800 bg-transparent'}`}>
         <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider mb-0.5">{label}</span>
-        <span className={`text-lg font-mono font-bold tracking-tight ${highlight ? 'text-white' : 'text-zinc-300'}`}>{value !== undefined ? value.toFixed(2) : '--'}<span className="text-xs text-zinc-600 ml-0.5">{unit}</span></span>
+        <span className={`text-lg font-mono font-bold tracking-tight ${highlight ? 'text-white' : 'text-zinc-300'}`}>
+            {value != null && !isNaN(value) ? value.toFixed(2) : '--'}
+            <span className="text-xs text-zinc-600 ml-0.5">{unit}</span>
+        </span>
         {date && <span className="text-[8px] text-zinc-600 font-mono mt-0.5 flex items-center gap-1"><Calendar size={8} /> {new Date(date).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })}</span>}
     </div>
 );

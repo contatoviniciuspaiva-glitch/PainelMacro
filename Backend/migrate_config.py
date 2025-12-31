@@ -1,6 +1,11 @@
 import os
 import pandas as pd
 from sqlalchemy import create_engine, text
+from sqlalchemy import inspect
+from dotenv import load_dotenv
+
+# Load .env file
+load_dotenv()
 
 # ==============================================================================
 # 1. SUA LISTA COMPLETA DE INDICADORES (A "Matriz")
@@ -137,6 +142,7 @@ def migrate():
             'format_type': s['type'],
             'default_view': s.get('def_view', 'value'),
             'color': s.get('color', '#888888'),
+            'data_source': s.get('source', 'SGS'),  # Default to SGS (Bacen) for existing indicators
             'active': True
         })
     

@@ -6,10 +6,10 @@ import {
     MousePointer2, Minus, PenLine, Type, Ruler, Target, Circle, Square,
     Triangle, ArrowUpRight, Trash2, RotateCcw, Settings, Maximize2,
     Calendar, Clock, Eye, EyeOff, Download, Layers, BarChart2, LineChart,
-    Palette
+    Palette, ChevronLeft
 } from 'lucide-react';
 import { fetchIndicatorData, fetchAllIndicatorsMetadata, fetchRecessions, getRecessionClusters } from '../../../services/api';
-import { MacroIndicator } from '../../../config/indicators';
+import { MacroIndicator, MENU_STRUCTURE } from '../../../config/indicators';
 import { Logo } from '../../Layout/Logo';
 import { AssetSearchModal } from './AssetSearchModal';
 
@@ -37,6 +37,24 @@ interface ChartSettings {
     lineType?: 'solid' | 'dashed' | 'dotted';
     showGrid: boolean;
     showWatermark: boolean;
+}
+
+interface FavoriteList {
+    id: string;
+    name: string;
+    indicators: number[];
+    isDefault?: boolean;
+    isCollapsed?: boolean;
+}
+
+interface Alert {
+    id: string;
+    indicatorCode: number;
+    type: 'update' | 'above' | 'below';
+    value?: number;
+    active: boolean;
+    triggered: boolean;
+    lastTriggeredAt?: string;
 }
 
 const TIMEFRAMES = [
@@ -304,9 +322,103 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
 
     // Favorites/Watchlist
-    const [favorites, setFavorites] = useState<number[]>([433, 4189, 28763, 22099]);
     const [favoritesData, setFavoritesData] = useState<Record<number, { value: number; yoy: number | null; acum_12m: number | null }>>({});
-    const favoriteIndicators = useMemo(() => indicatorsList.filter(i => favorites.includes(i.code)), [indicatorsList, favorites]);
+
+    // Favorites & Alerts State
+    const [favoriteLists, setFavoriteLists] = useState<FavoriteList[]>([
+        { id: 'default', name: 'FAVORITOS', indicators: [433, 4189, 28763, 22099], isDefault: true, isCollapsed: false }
+    ]);
+    const [alerts, setAlerts] = useState<Alert[]>([]);
+    const [activeSidebarTab, setActiveSidebarTab] = useState<'favorites' | 'alerts'>('favorites');
+    const [notification, setNotification] = useState<{ message: string; type: 'success' | 'alert' } | null>(null);
+    const [showCreateAlertModal, setShowCreateAlertModal] = useState(false);
+    const [newAlertParams, setNewAlertParams] = useState<{ code: number; type: 'above' | 'below'; value: string }>({ code: 0, type: 'above', value: '' });
+
+    // Date Picker State
+    const [showDatePicker, setShowDatePicker] = useState(false);
+    const [dateRangeValues, setDateRangeValues] = useState({ start: '', end: '' });
+
+    // New List Modal State
+    const [showCreateListModal, setShowCreateListModal] = useState(false);
+    const [newListName, setNewListName] = useState('');
+    const [targetListId, setTargetListId] = useState<string | null>(null);
+
+    // Y-Axis Scale State (1 = normal, >1 = zoomed in, <1 = zoomed out)
+    const [yAxisScale, setYAxisScale] = useState(1);
+
+    const handleYAxisZoomIn = () => setYAxisScale(prev => Math.min(prev * 1.5, 10));
+    const handleYAxisZoomOut = () => setYAxisScale(prev => Math.max(prev / 1.5, 0.1));
+    const handleYAxisReset = () => setYAxisScale(1);
+
+    // Toast Timer
+    useEffect(() => {
+        if (notification) {
+            const timer = setTimeout(() => setNotification(null), 4000);
+            return () => clearTimeout(timer);
+        }
+    }, [notification]);
+
+    // Alert Monitoring Logic
+    useEffect(() => {
+        if (!alerts.some(a => a.active && !a.triggered)) return;
+
+        alerts.forEach(alert => {
+            if (!alert.active || alert.triggered) return;
+            // Check favoritesData (assuming monitored items are there)
+            const data = favoritesData[alert.indicatorCode];
+
+            if (data && data.value !== undefined) {
+                let isTriggered = false;
+                if (alert.type === 'above' && alert.value !== undefined && data.value > alert.value) isTriggered = true;
+                if (alert.type === 'below' && alert.value !== undefined && data.value < alert.value) isTriggered = true;
+
+                if (isTriggered) {
+                    const ind = indicatorsList.find(i => i.code === alert.indicatorCode);
+                    const label = ind ? ind.label : 'Ativo';
+                    setNotification({
+                        message: `ALERTA: ${label} atingiu ${data.value.toLocaleString('pt-BR')} (Condição: ${alert.type === 'above' ? '>' : '<'} ${alert.value})`,
+                        type: 'alert'
+                    });
+
+                    setAlerts(prev => prev.map(a => a.id === alert.id ? { ...a, triggered: true, lastTriggeredAt: new Date().toISOString() } : a));
+                }
+            }
+        });
+    }, [favoritesData, alerts, indicatorsList]);
+
+    // Persistence
+    useEffect(() => {
+        const savedLists = localStorage.getItem('painel_favorites');
+        if (savedLists) {
+            try { setFavoriteLists(JSON.parse(savedLists)); } catch (e) { }
+        }
+        const savedAlerts = localStorage.getItem('painel_alerts');
+        if (savedAlerts) {
+            try { setAlerts(JSON.parse(savedAlerts)); } catch (e) { }
+        }
+    }, []);
+
+    useEffect(() => {
+        localStorage.setItem('painel_favorites', JSON.stringify(favoriteLists));
+    }, [favoriteLists]);
+
+    useEffect(() => {
+        localStorage.setItem('painel_alerts', JSON.stringify(alerts));
+    }, [alerts]);
+
+    // Derived state for backward compatibility and ease of use
+    const allFavoriteCodes = useMemo(() => {
+        const codes = new Set<number>();
+        favoriteLists.forEach(list => list.indicators.forEach(code => codes.add(code)));
+        return Array.from(codes);
+    }, [favoriteLists]);
+
+
+
+    // Flatten favorites for data loading (unique codes)
+    const favoriteIndicators = useMemo(() => {
+        return indicatorsList.filter(i => allFavoriteCodes.includes(i.code));
+    }, [indicatorsList, allFavoriteCodes]);
 
     // ========================================================================
     // DATA LOADING
@@ -426,7 +538,55 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         ));
     };
 
+    // ========================================================================
+    // FAVORITES & ALERTS HANDLERS
+    // ========================================================================
 
+    const toggleListCollapse = (id: string) => {
+        setFavoriteLists(prev => prev.map(list =>
+            list.id === id ? { ...list, isCollapsed: !list.isCollapsed } : list
+        ));
+    };
+
+    const handleCreateList = () => {
+        setNewListName('');
+        setShowCreateListModal(true);
+    };
+
+    const confirmCreateList = () => {
+        if (!newListName.trim()) return;
+        setFavoriteLists(prev => [...prev, {
+            id: crypto.randomUUID(),
+            name: newListName.trim(),
+            indicators: [],
+            isCollapsed: false,
+            isDefault: false
+        }]);
+        setShowCreateListModal(false);
+    };
+
+    const handleDeleteList = (id: string) => {
+        if (!confirm("Tem certeza que deseja excluir esta lista?")) return;
+        setFavoriteLists(prev => prev.filter(l => l.id !== id));
+    };
+
+    const handleRenameList = (id: string) => {
+        const list = favoriteLists.find(l => l.id === id);
+        if (!list) return;
+        const newName = prompt("Novo nome:", list.name);
+        if (newName) {
+            setFavoriteLists(prev => prev.map(l => l.id === id ? { ...l, name: newName } : l));
+        }
+    };
+
+    const handleRemoveFromList = (listId: string, code: number) => {
+        setFavoriteLists(prev => prev.map(l => {
+            if (l.id === listId) {
+                return { ...l, indicators: l.indicators.filter(c => c !== code) };
+            }
+            return l;
+        }));
+    };
 
     const handleRecessionToggle = async () => {
         const newState = !showRecessions;
@@ -458,7 +618,27 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         } as MacroIndicator;
         setSelectedIndicator(target);
         loadMainData(target);
-        fetchAllIndicatorsMetadata().then(list => { if (list.length) setIndicatorsList(list); });
+        // Init with Merge Override
+        fetchAllIndicatorsMetadata().then(list => {
+            if (list.length) {
+                // FORCE LOCAL OVERRIDE
+                const mergedData = list.map((dbItem: MacroIndicator) => {
+                    let localItem = null;
+                    for (const cat of MENU_STRUCTURE) {
+                        const found = cat.items.find(i => i.code === dbItem.code);
+                        if (found) {
+                            // Ensure we use the clean category name from local config, normalized
+                            localItem = { ...found, category: cat.category.toUpperCase() };
+                            break;
+                        }
+                    }
+                    if (localItem) return { ...dbItem, ...localItem };
+                    // If no local override, uppercase the DB category to match normalization
+                    return { ...dbItem, category: (dbItem.category || 'GERAL').toUpperCase() };
+                });
+                setIndicatorsList(mergedData);
+            }
+        });
     }, []);
 
     // Close line menu on outside click
@@ -467,28 +647,38 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     // Load favorites data
     useEffect(() => {
         const loadFavoritesData = async () => {
-            const dataMap: Record<number, { value: number; yoy: number | null; acum_12m: number | null }> = {};
-            for (const code of favorites) {
+            if (allFavoriteCodes.length === 0) return;
+
+            const newData: Record<number, any> = {};
+            // Using a simple delay to prevent request flooding if user toggles quickly
+            const uniqueCodes = allFavoriteCodes; // already unique from useMemo
+
+            for (const code of uniqueCodes) {
+                if (favoritesData[code]) continue; // cache check
                 try {
-                    const rawData = await fetchIndicatorData(code.toString(), 'mensal');
-                    if (rawData && rawData.length > 0) {
-                        const lastPoint = rawData[rawData.length - 1];
-                        dataMap[code] = {
-                            value: Number(lastPoint.value) || 0,
-                            yoy: lastPoint.yoy != null ? Number(lastPoint.yoy) : null,
-                            acum_12m: lastPoint.acum_12m != null ? Number(lastPoint.acum_12m) : null
+                    const data = await fetchIndicatorData(code, 'mensal');
+                    if (data && data.length > 0) {
+                        const sorted = data.sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+                        const lastPoint = sorted[sorted.length - 1];
+
+                        newData[code] = {
+                            value: typeof lastPoint.value === 'number' ? lastPoint.value : parseFloat(lastPoint.value),
+                            yoy: lastPoint.yoy,
+                            acum_12m: lastPoint.acum_12m
                         };
                     }
                 } catch (e) {
-                    console.error(`Error loading favorite ${code}:`, e);
+                    console.error(`Error loading fav ${code}`, e);
                 }
             }
-            setFavoritesData(dataMap);
+
+            if (Object.keys(newData).length > 0) {
+                setFavoritesData(prev => ({ ...prev, ...newData }));
+            }
         };
-        if (favorites.length > 0) {
-            loadFavoritesData();
-        }
-    }, [favorites]);
+
+        loadFavoritesData();
+    }, [allFavoriteCodes]);
 
     // ========================================================================
     // ECHARTS OPTIONS
@@ -689,7 +879,20 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         show: chartSettings.showGrid,
                         lineStyle: { color: chartSettings.gridColor, type: 'dashed' }
                     },
-                    scale: true
+                    scale: true,
+                    // Apply Y-axis scale factor
+                    min: (value: { min: number; max: number }) => {
+                        const range = value.max - value.min;
+                        const center = (value.max + value.min) / 2;
+                        const scaledRange = range / yAxisScale;
+                        return center - scaledRange / 2;
+                    },
+                    max: (value: { min: number; max: number }) => {
+                        const range = value.max - value.min;
+                        const center = (value.max + value.min) / 2;
+                        const scaledRange = range / yAxisScale;
+                        return center + scaledRange / 2;
+                    }
                 },
                 {
                     type: 'value',
@@ -702,6 +905,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 }
             ],
             dataZoom: [
+                // X-AXIS: Inside zoom (scroll wheel + drag)
                 {
                     type: 'inside',
                     xAxisIndex: 0,
@@ -709,22 +913,24 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                     end: zoomRange.end,
                     minValueSpan: 7 * 24 * 3600 * 1000,
                     zoomOnMouseWheel: true,
-                    moveOnMouseMove: false,
+                    moveOnMouseMove: true,
                     moveOnMouseWheel: false,
                     preventDefaultMouseMove: false
                 },
+                // Y-AXIS: Inside only (no slider - behavior was confusing)
                 {
                     type: 'inside',
                     yAxisIndex: 0,
                     zoomOnMouseWheel: false,
                     moveOnMouseMove: false,
                     orient: 'vertical',
+                    filterMode: 'none',
                     preventDefaultMouseMove: false
                 }
             ],
             series
         };
-    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings, viewMode]);
+    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings, viewMode, yAxisScale]);
 
     const lastValue = mainData.length > 0 ? mainData[mainData.length - 1].value : null;
     const firstValue = mainData.length > 0 ? mainData[0].value : null;
@@ -742,9 +948,28 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 onClose={() => setShowSearchModal(false)}
                 indicators={indicatorsList}
                 onSelect={searchMode === 'main' ? (i) => { setSelectedIndicator(i); loadMainData(i); setShowSearchModal(false); } : handleAddComparison}
-                favorites={favorites}
-                onToggleFavorite={(code) => setFavorites(prev => prev.includes(code) ? prev.filter(f => f !== code) : [...prev, code])}
+                favoriteLists={favoriteLists}
+                onToggleFavorite={(code, listId) => {
+                    const listIndex = favoriteLists.findIndex(l => l.id === listId);
+                    if (listIndex === -1) return;
+
+                    const list = favoriteLists[listIndex];
+                    const isFav = list.indicators.includes(code);
+
+                    setFavoriteLists(prev => {
+                        const newState = [...prev];
+                        if (isFav) {
+                            // Remove from this list
+                            newState[listIndex] = { ...list, indicators: list.indicators.filter(c => c !== code) };
+                        } else {
+                            // Add to this list
+                            newState[listIndex] = { ...list, indicators: [...list.indicators, code] };
+                        }
+                        return newState;
+                    });
+                }}
                 mode={searchMode}
+                targetListId={targetListId}
             />
 
             {/* Context Menu */}
@@ -805,6 +1030,19 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                 {/* TOP BAR - Redesigned per user mockup */}
                 <div className="h-[42px] bg-[#0c0c0e] border-b border-zinc-800 flex items-center px-3 gap-2 shrink-0">
+                    {/* Back Button */}
+                    {onBack && (
+                        <div className="flex items-center gap-2 mr-2 border-r border-zinc-800 pr-2">
+                            <button
+                                onClick={onBack}
+                                className="w-7 h-7 flex items-center justify-center rounded bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white transition-all"
+                                title="Voltar"
+                            >
+                                <ChevronLeft size={16} />
+                            </button>
+                        </div>
+                    )}
+
                     {/* Symbol Search */}
                     <button
                         onClick={() => { setSearchMode('main'); setShowSearchModal(true); }}
@@ -966,6 +1204,26 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         <Logo height={24} />
                     </div>
 
+                    {/* Y-Axis Zoom Controls - Split top/bottom extremes */}
+                    <div className="absolute right-1 top-1 z-20">
+                        <button
+                            onClick={handleYAxisZoomIn}
+                            title="Zoom + (mais detalhe)"
+                            className="w-6 h-6 flex items-center justify-center rounded bg-zinc-900/90 border border-zinc-700 text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all text-sm font-bold"
+                        >
+                            +
+                        </button>
+                    </div>
+                    <div className="absolute right-1 bottom-1 z-20">
+                        <button
+                            onClick={handleYAxisZoomOut}
+                            title="Zoom - (menos ruído)"
+                            className="w-6 h-6 flex items-center justify-center rounded bg-zinc-900/90 border border-zinc-700 text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all text-sm font-bold"
+                        >
+                            −
+                        </button>
+                    </div>
+
 
                 </div>
 
@@ -985,6 +1243,69 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                                 {tf.label}
                             </button>
                         ))}
+
+                        <div className="w-px h-3 bg-zinc-800 mx-1" />
+
+                        <div className="relative">
+                            <button
+                                onClick={() => setShowDatePicker(!showDatePicker)}
+                                className={`flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium rounded transition-colors ${showDatePicker ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-white hover:bg-zinc-800'}`}
+                            >
+                                <Calendar size={12} />
+                                <span>Personalizado</span>
+                            </button>
+
+                            {/* Date Picker Popover */}
+                            {showDatePicker && (
+                                <div className="absolute bottom-full left-0 mb-2 p-3 bg-[#18181b] border border-zinc-700 rounded shadow-xl min-w-[200px] z-50">
+                                    <h4 className="text-xs font-bold text-zinc-400 mb-2">Período Personalizado</h4>
+                                    <div className="space-y-2">
+                                        <div>
+                                            <label className="text-[10px] text-zinc-500 block mb-0.5">Data Início</label>
+                                            <input
+                                                type="date"
+                                                className="w-full bg-[#09090b] border border-zinc-700 rounded px-2 py-1 text-xs text-white"
+                                                value={dateRangeValues.start}
+                                                onChange={(e) => setDateRangeValues(prev => ({ ...prev, start: e.target.value }))}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-zinc-500 block mb-0.5">Data Fim</label>
+                                            <input
+                                                type="date"
+                                                className="w-full bg-[#09090b] border border-zinc-700 rounded px-2 py-1 text-xs text-white"
+                                                value={dateRangeValues.end}
+                                                onChange={(e) => setDateRangeValues(prev => ({ ...prev, end: e.target.value }))}
+                                            />
+                                        </div>
+                                        <button
+                                            onClick={() => {
+                                                if (mainData.length > 0 && dateRangeValues.start && dateRangeValues.end) {
+                                                    const start = new Date(dateRangeValues.start);
+                                                    const end = new Date(dateRangeValues.end);
+
+                                                    const startIndex = mainData.findIndex(d => new Date(d.time) >= start);
+                                                    const endIndex = mainData.findIndex(d => new Date(d.time) >= end);
+
+                                                    const effectiveEndIndex = endIndex === -1 ? mainData.length - 1 : endIndex;
+
+                                                    if (startIndex !== -1) {
+                                                        const startPercent = (startIndex / mainData.length) * 100;
+                                                        const endPercent = (effectiveEndIndex / mainData.length) * 100;
+                                                        setZoomRange({ start: startPercent, end: endPercent });
+                                                        setSelectedTimeframe('Custom');
+                                                        setShowDatePicker(false);
+                                                    }
+                                                }
+                                            }}
+                                            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-1.5 rounded mt-1"
+                                        >
+                                            Aplicar
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     </div>
 
                     {/* Date/Time on right */}
@@ -1002,74 +1323,304 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             </div>
 
             {/* ================================================================ */}
-            {/* RIGHT SIDEBAR - Watchlist */}
+            {/* RIGHT SIDEBAR - Favorites & Alerts */}
             {/* ================================================================ */}
-            {showWatchlist && (
-                <div className="w-[260px] bg-[#0c0c0e] border-l border-zinc-800 flex flex-col shrink-0">
-                    <div className="h-[42px] border-b border-zinc-800 flex items-center justify-between px-3">
-                        <span className="text-xs font-bold text-zinc-300 uppercase tracking-wider">Favoritos</span>
-                        <div className="flex items-center gap-1">
-                            <button className="p-1 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors">
-                                <Plus size={14} />
+            {
+                showWatchlist && (
+                    <div className="w-[300px] bg-[#0c0c0e] border-l border-zinc-800 flex flex-col shrink-0">
+                        {/* Tabs */}
+                        <div className="flex border-b border-zinc-800">
+                            <button
+                                onClick={() => setActiveSidebarTab('favorites')}
+                                className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${activeSidebarTab === 'favorites' ? 'text-white border-b-2 border-emerald-500 bg-zinc-900/50' : 'text-zinc-500 hover:text-zinc-300'}`}
+                            >
+                                Favoritos
+                            </button>
+                            <button
+                                onClick={() => setActiveSidebarTab('alerts')}
+                                className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${activeSidebarTab === 'alerts' ? 'text-white border-b-2 border-emerald-500 bg-zinc-900/50' : 'text-zinc-500 hover:text-zinc-300'}`}
+                            >
+                                Alertas
+                            </button>
+                        </div>
+
+                        {/* Content */}
+                        <div className="flex-1 overflow-y-auto custom-scrollbar">
+                            {activeSidebarTab === 'favorites' ? (
+                                <div className="flex flex-col">
+                                    {favoriteLists.map(list => (
+                                        <div key={list.id} className="border-b border-zinc-800/50">
+                                            {/* List Header */}
+                                            <div className="flex items-center justify-between px-3 py-2 bg-[#141417] hover:bg-[#1a1a1e] cursor-pointer group"
+                                                onClick={() => toggleListCollapse(list.id)}>
+                                                <div className="flex items-center gap-2">
+                                                    <ChevronDown size={14} className={`text-zinc-500 transition-transform ${list.isCollapsed ? '-rotate-90' : ''}`} />
+                                                    <span className="text-xs font-bold text-zinc-300">{list.name}</span>
+                                                    <span className="text-[10px] text-zinc-600">({list.indicators.length})</span>
+                                                </div>
+                                                {/* Actions */}
+                                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); handleRenameList(list.id); }}
+                                                        className="text-zinc-500 hover:text-blue-400"
+                                                        title="Renomear"
+                                                    >
+                                                        <PenLine size={12} />
+                                                    </button>
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setTargetListId(list.id);
+                                                            setSearchMode('main');
+                                                            setShowSearchModal(true);
+                                                        }}
+                                                        className="text-zinc-500 hover:text-emerald-500"
+                                                        title="Adicionar Item"
+                                                    >
+                                                        <Plus size={12} />
+                                                    </button>
+                                                    {!list.isDefault && (
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); handleDeleteList(list.id); }}
+                                                            className="text-zinc-500 hover:text-rose-500"
+                                                            title="Excluir"
+                                                        >
+                                                            <Trash2 size={12} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* List Content */}
+                                            {!list.isCollapsed && (
+                                                <div>
+                                                    {list.indicators.length > 0 && (
+                                                        <div className="grid grid-cols-5 gap-1 px-2 py-1.5 text-[9px] text-zinc-600 uppercase border-b border-zinc-800/30 bg-[#0c0c0e]">
+                                                            <span className="col-span-2">Símbolo</span>
+                                                            <span className="text-right">Valor</span>
+                                                            <span className="text-right">YoY</span>
+                                                            <span className="text-right">12M</span>
+                                                        </div>
+                                                    )}
+
+                                                    {list.indicators.map(code => {
+                                                        const ind = indicatorsList.find(i => i.code === code);
+                                                        const data = favoritesData[code];
+
+                                                        if (!ind) return null;
+
+                                                        let formattedValue = '--';
+                                                        if (data?.value !== undefined) {
+                                                            if (Math.abs(data.value) >= 1_000_000) {
+                                                                formattedValue = (data.value / 1_000_000).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + 'M';
+                                                            } else if (ind.unit === '%') {
+                                                                formattedValue = data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+                                                            } else {
+                                                                formattedValue = data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                                            }
+                                                        }
+
+                                                        return (
+                                                            <div
+                                                                key={code}
+                                                                className={`grid grid-cols-5 gap-1 px-2 py-2 text-[10px] hover:bg-zinc-800/50 transition-colors cursor-pointer border-b border-zinc-800/20 last:border-0 relative group ${selectedIndicator?.code === code ? 'bg-emerald-500/10 border-l-2 border-emerald-500 pl-[6px]' : ''}`}
+                                                                onClick={() => { setSelectedIndicator(ind); loadMainData(ind); }}
+                                                            >
+                                                                <span className="col-span-2 text-left truncate text-zinc-300 font-medium">
+                                                                    {ind.label.substring(0, 15)}
+                                                                </span>
+                                                                <span className="text-right text-zinc-400 font-mono">
+                                                                    {formattedValue}
+                                                                </span>
+                                                                <span className={`text-right font-mono ${data?.yoy != null ? (data.yoy >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
+                                                                    {data?.yoy != null ? `${data.yoy >= 0 ? '+' : ''}${data.yoy.toFixed(1)}%` : '--'}
+                                                                </span>
+                                                                <span className={`text-right font-mono ${data?.acum_12m != null ? (data.acum_12m >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
+                                                                    {data?.acum_12m != null ? `${data.acum_12m >= 0 ? '+' : ''}${data.acum_12m.toFixed(1)}%` : '--'}
+                                                                </span>
+
+                                                                {/* Remove Item Button */}
+                                                                <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#141417] pl-2">
+                                                                    <button
+                                                                        onClick={(e) => { e.stopPropagation(); handleRemoveFromList(list.id, code); }}
+                                                                        className="text-zinc-600 hover:text-rose-500 p-1"
+                                                                        title="Remover da lista"
+                                                                    >
+                                                                        <X size={12} />
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                    {list.indicators.length === 0 && (
+                                                        <div className="p-3 text-center text-zinc-700 text-[10px] italic">
+                                                            Lista vazia
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+
+                                    <button
+                                        onClick={handleCreateList}
+                                        className="m-3 py-2 border border-dashed border-zinc-700 rounded text-xs text-zinc-500 hover:text-zinc-300 hover:border-zinc-500 transition-all flex items-center justify-center gap-2"
+                                    >
+                                        <Plus size={14} /> Nova Lista
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex flex-col p-2 space-y-3">
+                                    {alerts.length === 0 ? (
+                                        <div className="p-4 flex flex-col items-center justify-center text-zinc-500 h-[150px] border border-dashed border-zinc-800 rounded">
+                                            <Target size={24} className="mb-2 opacity-50" />
+                                            <span className="text-[10px]">Nenhum alerta ativo</span>
+                                        </div>
+                                    ) : (
+                                        alerts.map(alert => {
+                                            const ind = indicatorsList.find(i => i.code === alert.indicatorCode);
+                                            const currentVal = favoritesData[alert.indicatorCode]?.value;
+                                            return (
+                                                <div key={alert.id} className="bg-[#141417] border border-zinc-800 rounded p-2 text-xs relative group">
+                                                    <div className="flex justify-between items-start mb-1">
+                                                        <span className="text-zinc-300 font-bold truncate pr-4">{ind?.label || alert.indicatorCode}</span>
+                                                        <button onClick={() => setAlerts(prev => prev.filter(a => a.id !== alert.id))} className="text-zinc-600 hover:text-rose-500"><X size={12} /></button>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 text-[10px] text-zinc-500">
+                                                        <span className={`px-1.5 py-0.5 rounded ${alert.type === 'above' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}`}>
+                                                            {alert.type === 'above' ? 'Acima de' : 'Abaixo de'} {alert.value}
+                                                        </span>
+                                                        <span>Atual: {currentVal !== undefined ? currentVal : '--'}</span>
+                                                    </div>
+                                                    {alert.triggered && (
+                                                        <div className="mt-1 text-[9px] text-yellow-500 flex items-center gap-1">
+                                                            <Clock size={9} /> Disparado!
+                                                            <button
+                                                                onClick={() => setAlerts(prev => prev.map(a => a.id === alert.id ? { ...a, triggered: false } : a))}
+                                                                className="ml-auto underline hover:text-yellow-400"
+                                                            >
+                                                                Resetar
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })
+                                    )}
+
+                                    <button
+                                        onClick={() => setShowCreateAlertModal(true)}
+                                        className="mt-2 w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-xs font-medium transition-colors flex items-center justify-center gap-2"
+                                    >
+                                        <Plus size={14} /> Criar Alerta
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )
+            }
+
+            {/* Create Alert Modal (Simple Overlay) */}
+            {
+                showCreateAlertModal && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+                        <div className="bg-[#18181b] border border-zinc-700 rounded-lg p-4 w-[300px] shadow-2xl">
+                            <h3 className="text-sm font-bold text-white mb-4">Novo Alerta</h3>
+
+                            <label className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">Ativo</label>
+                            <select
+                                className="w-full bg-zinc-900 border border-zinc-800 rounded p-2 text-xs text-white mb-3 focus:border-emerald-500 outline-none"
+                                value={newAlertParams.code}
+                                onChange={(e) => setNewAlertParams(prev => ({ ...prev, code: Number(e.target.value) }))}
+                            >
+                                <option value={0}>Selecione...</option>
+                                {favoriteIndicators.map(i => (
+                                    <option key={i.code} value={i.code}>{i.label}</option>
+                                ))}
+                            </select>
+
+                            <label className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">Condição</label>
+                            <div className="flex gap-2 mb-3">
+                                <button
+                                    onClick={() => setNewAlertParams(prev => ({ ...prev, type: 'above' }))}
+                                    className={`flex-1 py-1.5 rounded text-xs border ${newAlertParams.type === 'above' ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500' : 'bg-zinc-900 text-zinc-500 border-zinc-800'}`}
+                                >Acima de</button>
+                                <button
+                                    onClick={() => setNewAlertParams(prev => ({ ...prev, type: 'below' }))}
+                                    className={`flex-1 py-1.5 rounded text-xs border ${newAlertParams.type === 'below' ? 'bg-rose-500/20 text-rose-500 border-rose-500' : 'bg-zinc-900 text-zinc-500 border-zinc-800'}`}
+                                >Abaixo de</button>
+                            </div>
+
+                            <label className="text-[10px] text-zinc-500 uppercase font-bold block mb-1">Valor</label>
+                            <input
+                                type="number"
+                                className="w-full bg-zinc-900 border border-zinc-800 rounded p-2 text-xs text-white mb-4 focus:border-emerald-500 outline-none"
+                                value={newAlertParams.value}
+                                onChange={(e) => setNewAlertParams(prev => ({ ...prev, value: e.target.value }))}
+                                placeholder="0.00"
+                            />
+
+                            <div className="flex justify-end gap-2">
+                                <button onClick={() => setShowCreateAlertModal(false)} className="px-3 py-1.5 text-xs text-zinc-500 hover:text-white">Cancelar</button>
+                                <button
+                                    onClick={() => {
+                                        if (newAlertParams.code === 0 || !newAlertParams.value) return;
+                                        setAlerts(prev => [...prev, {
+                                            id: crypto.randomUUID(),
+                                            indicatorCode: newAlertParams.code,
+                                            type: newAlertParams.type,
+                                            value: Number(newAlertParams.value),
+                                            active: true,
+                                            triggered: false
+                                        }]);
+                                        setShowCreateAlertModal(false);
+                                    }}
+                                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs"
+                                >
+                                    Criar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+
+            {/* Create List Modal */}
+            {showCreateListModal && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+                    <div className="bg-[#18181b] border border-zinc-700 rounded-lg p-4 w-[280px] shadow-2xl">
+                        <h3 className="text-sm font-bold text-white mb-3">Nova Lista</h3>
+                        <input
+                            type="text"
+                            placeholder="Nome da lista (Ex: Câmbio)"
+                            className="w-full bg-zinc-900 border border-zinc-800 rounded p-2 text-xs text-white mb-4 focus:border-emerald-500 outline-none"
+                            value={newListName}
+                            onChange={(e) => setNewListName(e.target.value)}
+                            autoFocus
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button onClick={() => setShowCreateListModal(false)} className="px-3 py-1.5 text-xs text-zinc-500 hover:text-white">Cancelar</button>
+                            <button
+                                onClick={confirmCreateList}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold"
+                            >
+                                Criar Lista
                             </button>
                         </div>
                     </div>
-
-                    {/* Watchlist Header - Updated columns */}
-                    <div className="grid grid-cols-5 gap-1 px-2 py-1.5 text-[9px] text-zinc-600 uppercase border-b border-zinc-800">
-                        <span className="col-span-2">Símbolo</span>
-                        <span className="text-right">Último Valor</span>
-                        <span className="text-right">YoY</span>
-                        <span className="text-right">12M</span>
-                    </div>
-
-                    {/* Watchlist Items - With real data */}
-                    <div className="flex-1 overflow-y-auto">
-                        {favoriteIndicators.length === 0 ? (
-                            <div className="p-4 text-center text-zinc-600 text-xs">
-                                Nenhum favorito adicionado
-                            </div>
-                        ) : (
-                            favoriteIndicators.map(ind => {
-                                const data = favoritesData[ind.code];
-
-                                // Format Value Logic
-                                let formattedValue = '--';
-                                if (data?.value !== undefined) {
-                                    if (Math.abs(data.value) >= 1_000_000) {
-                                        formattedValue = (data.value / 1_000_000).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + 'M';
-                                    } else if (ind.unit === '%') {
-                                        formattedValue = data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
-                                    } else {
-                                        formattedValue = data.value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                                    }
-                                }
-
-                                return (
-                                    <button
-                                        key={ind.code}
-                                        onClick={() => { setSelectedIndicator(ind); loadMainData(ind); setViewMode('value'); }}
-                                        className={`w-full grid grid-cols-5 gap-1 px-2 py-2 text-[10px] hover:bg-zinc-800/50 transition-colors ${selectedIndicator?.code === ind.code ? 'bg-emerald-500/10 border-l-2 border-emerald-500' : ''}`}
-                                    >
-                                        <span className="col-span-2 text-left truncate text-zinc-300 font-medium">
-                                            {ind.label.length > 12 ? ind.label.substring(0, 12) + '...' : ind.label}
-                                        </span>
-                                        <span className="text-right text-zinc-400 font-mono">
-                                            {formattedValue}
-                                        </span>
-                                        <span className={`text-right font-mono ${data?.yoy != null ? (data.yoy >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
-                                            {data?.yoy != null ? `${data.yoy >= 0 ? '+' : ''}${data.yoy.toFixed(1)}%` : '--'}
-                                        </span>
-                                        <span className={`text-right font-mono ${data?.acum_12m != null ? (data.acum_12m >= 0 ? 'text-emerald-500' : 'text-rose-500') : 'text-zinc-600'}`}>
-                                            {data?.acum_12m != null ? `${data.acum_12m >= 0 ? '+' : ''}${data.acum_12m.toFixed(1)}%` : '--'}
-                                        </span>
-                                    </button>
-                                );
-                            })
-                        )}
-                    </div>
                 </div>
             )}
-        </div>
+
+            {/* Global Notification Toast */}
+            {
+                notification && (
+                    <div className={`fixed top-4 right-4 z-[120] px-4 py-3 rounded shadow-xl border flex items-center gap-3 animate-in fade-in slide-in-from-top-4 ${notification.type === 'alert' ? 'bg-rose-500/10 border-rose-500/50 text-rose-200' : 'bg-emerald-500/10 border-emerald-500/50 text-emerald-200'}`}>
+                        {notification.type === 'alert' ? <Target size={18} /> : <div className="w-2 h-2 rounded-full bg-current" />}
+                        <span className="text-xs font-bold">{notification.message}</span>
+                    </div>
+                )
+            }
+        </div >
     );
 };

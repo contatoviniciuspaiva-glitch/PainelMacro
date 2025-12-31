@@ -1,5 +1,5 @@
 
-import { Activity, TrendingUp, Landmark, Globe, CreditCard, Briefcase, BarChart3, Layers, ShoppingBag, Factory, Percent } from 'lucide-react';
+import { Activity, TrendingUp, Landmark, Globe, CreditCard, Briefcase, BarChart3, Layers, ShoppingBag, Percent } from 'lucide-react';
 
 export const VIEW_LABELS: Record<string, string> = {
   'MENSAL': 'Dado Mensal',
@@ -68,8 +68,8 @@ export const MENU_STRUCTURE: MacroCategory[] = [
     items: [
       { label: "IPCA (Oficial)", code: 433, defaultView: "12M", allowedViews: ["12M", "MENSAL", "YOY", "MOM", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
       { label: "Meta de Inflação", code: 13521, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
-      { label: "Meta de Inflação - Teto", code: 93522, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
-      { label: "Meta de Inflação - Piso", code: 93523, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Banda Inferior", code: 93523, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Banda Superior", code: 93522, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "IPCA-15", code: 7478, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
       { label: "Índice de Difusão", code: 21379, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Núcleo (IPCA-MS)", code: 4466, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
@@ -100,7 +100,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
     items: [
       { label: "Taxa de Desemprego", code: 24369, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Pessoas Ocupadas", code: 24379, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "Mil" },
-      { label: "Caged (Saldo)", code: 28763, defaultView: "12M", allowedViews: ["MENSAL", "12M", "YTD", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Vagas" },
+      { label: "Saldo de Empregos (Caged)", code: 28763, defaultView: "12M", allowedViews: ["MENSAL", "12M", "YTD", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Vagas" },
       { label: "Renda Real (Carteira)", code: 24382, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$" },
       { label: "Renda Setor Privado", code: 24385, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$" }
     ]
@@ -131,7 +131,9 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "Comprometimento Renda", code: 29034, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Comprom. Renda (Ex-Hab)", code: 29035, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Endividamento Famílias", code: 29037, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
-      { label: "Endivid. Fam (Ex-Hab)", code: 29038, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" }
+      { label: "Endivid. Fam (Ex-Hab)", code: 29038, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Meta Selic", code: 432, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Selic Real (Ex-Ante)", code: 1178, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" }
     ]
   },
   {
@@ -145,7 +147,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
     ]
   },
   {
-    category: "EXTERNO",
+    category: "SETOR EXTERNO",
     icon: Globe,
     items: [
       { label: "Transações Correntes", code: 22701, defaultView: "12M", allowedViews: ["MENSAL", "12M", "YTD"], unit: "US$ Mi" },
@@ -159,6 +161,8 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "Renda Primária", code: 22800, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
       { label: "Renda Secundária", code: 22838, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
       { label: "Conta Capital", code: 22851, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
+      { label: "Dólar (Média)", code: 3698, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$" },
+      { label: "Dólar (Fechamento)", code: 3696, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$" },
       { label: "Conta Financeira", code: 22863, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
       { label: "IDP/PIB", code: 23080, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "IDP (Líquido)", code: 22885, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
