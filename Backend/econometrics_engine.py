@@ -261,3 +261,328 @@ class EconometricModels:
         # Retorna série indexada pelo tempo original
         return pd.Series(pc1.flatten(), index=df.index, name='PCA_Index')
 
+# ==============================================================================
+# 3. FORECASTING MODELS (Quant Lab - Projeções)
+# ==============================================================================
+class ForecastingModels:
+    """
+    Módulo de Previsão e Validação para o Quant Lab.
+    Implementa: Auto-ARIMA, Dynamic Factor Model (DFM), Backtesting e Cenários.
+    
+    DIRETRIZ DE ARQUITETURA:
+    - PROIBIDO chamadas externas (HTTP/API) durante execução.
+    - Todos os métodos recebem dados como argumentos (pd.DataFrame/pd.Series).
+    - Em caso de dados faltantes, falha graciosamente com erro descritivo.
+    """
+
+    @staticmethod
+    def generate_forecast_arima(series: pd.Series, periods: int = 12) -> pd.DataFrame:
+        """
+        MÓDULO 1: Previsão Automática (Auto-ARIMA)
+        
+        Encontra automaticamente os melhores parâmetros (p,d,q) otimizando pelo AIC.
+        Gera previsão com intervalos de confiança de 95%.
+        
+        Args:
+            series: Série temporal de valores (deve ter índice DatetimeIndex)
+            periods: Número de períodos futuros para prever (default: 12 meses)
+            
+        Returns:
+            pd.DataFrame: Colunas ['forecast', 'lower', 'upper'] com datas futuras como índice
+        """
+        try:
+            from pmdarima import auto_arima
+        except ImportError:
+            return pd.DataFrame({'error': ['pmdarima not installed']})
+        
+        clean_series = series.dropna()
+        
+        if len(clean_series) < 24:
+            return pd.DataFrame({'error': ['Insufficient data (< 24 observations)']})
+        
+        try:
+            # Auto-ARIMA com sazonalidade mensal (m=12)
+            model = auto_arima(
+                clean_series,
+                seasonal=True,
+                m=12,
+                suppress_warnings=True,
+                error_action='ignore',
+                stepwise=True,
+                trace=False
+            )
+            
+            # Gerar previsão com intervalos de confiança (95%)
+            forecast, conf_int = model.predict(
+                n_periods=periods, 
+                return_conf_int=True, 
+                alpha=0.05
+            )
+            
+            # Criar índice de datas futuras
+            last_date = clean_series.index[-1]
+            future_dates = pd.date_range(
+                start=last_date + pd.DateOffset(months=1),
+                periods=periods,
+                freq='MS'
+            )
+            
+            # Montar DataFrame de resultado
+            result_df = pd.DataFrame({
+                'forecast': forecast,
+                'lower': conf_int[:, 0],
+                'upper': conf_int[:, 1]
+            }, index=future_dates)
+            
+            return result_df
+            
+        except Exception as e:
+            return pd.DataFrame({'error': [str(e)]})
+
+    @staticmethod
+    def extract_dynamic_factor(df_indicators: pd.DataFrame, k_factors: int = 1) -> pd.DataFrame:
+        """
+        MÓDULO 2: Fator Dinâmico (DFM - Nowcasting)
+        
+        Extrai um fator latente comum de múltiplas séries.
+        Ideal para criar "Índice de Atividade Gravity" em tempo real.
+        O Filtro de Kalman lida bem com missing values.
+        
+        Args:
+            df_indicators: DataFrame com múltiplas séries temporais (colunas)
+            k_factors: Número de fatores a extrair (default: 1)
+            
+        Returns:
+            pd.DataFrame: Coluna 'factor' com o fator dinâmico extraído
+        """
+        from statsmodels.tsa.statespace.dynamic_factor import DynamicFactor
+        
+        # Validação
+        if df_indicators.empty:
+            return pd.DataFrame({'error': ['Empty DataFrame provided']})
+        
+        if len(df_indicators) < 50:
+            return pd.DataFrame({'error': ['Insufficient data (< 50 observations)']})
+        
+        try:
+            # Preparar dados - normalizar para evitar problemas de escala
+            scaler = StandardScaler()
+            df_scaled = pd.DataFrame(
+                scaler.fit_transform(df_indicators.dropna()),
+                index=df_indicators.dropna().index,
+                columns=df_indicators.columns
+            )
+            
+            # DFM com 1 fator e ordem autoregressiva 2
+            model = DynamicFactor(
+                df_scaled,
+                k_factors=k_factors,
+                factor_order=2
+            )
+            
+            # Fit
+            result = model.fit(disp=False, maxiter=500)
+            
+            # Extrair fator filtrado (Kalman)
+            factors = result.factors.filtered
+            
+            # Se houver mais de 1 fator, retornar o primeiro
+            if factors.ndim > 1:
+                factor_values = factors[:, 0]
+            else:
+                factor_values = factors
+            
+            return pd.DataFrame({
+                'factor': factor_values
+            }, index=df_scaled.index)
+            
+        except Exception as e:
+            return pd.DataFrame({'error': [str(e)]})
+
+    @staticmethod
+    def run_backtest(
+        series: pd.Series, 
+        model_type: str = 'arima', 
+        test_size: int = 12
+    ) -> dict:
+        """
+        MÓDULO 3: A Máquina do Tempo (Backtesting)
+        
+        Walk-Forward Validation: "O que o modelo teria previsto 1 ano atrás?"
+        
+        Lógica:
+        1. Divide série em Treino (início até T-test_size) e Teste (últimos test_size meses)
+        2. Treina modelo apenas com dados de Treino
+        3. Projeta test_size meses à frente
+        4. Compara projeção com dados reais (Teste)
+        5. Calcula RMSE e MAPE
+        
+        Args:
+            series: Série temporal completa
+            model_type: Tipo de modelo ('arima')
+            test_size: Tamanho do conjunto de teste (default: 12 meses)
+            
+        Returns:
+            dict: {
+                'actual': lista de valores reais,
+                'predicted': lista de valores previstos,
+                'rmse': Erro Quadrático Médio,
+                'mape': Erro Percentual Médio Absoluto,
+                'accuracy': Precisão percentual (100 - MAPE),
+                'dates': datas do período de teste
+            }
+        """
+        clean_series = series.dropna()
+        
+        if len(clean_series) < test_size + 24:
+            return {
+                'error': f'Insufficient data. Need at least {test_size + 24} observations, got {len(clean_series)}'
+            }
+        
+        # Split: Treino | Teste
+        train = clean_series[:-test_size]
+        test = clean_series[-test_size:]
+        
+        try:
+            if model_type == 'arima':
+                from pmdarima import auto_arima
+                
+                # Treinar apenas com dados históricos
+                model = auto_arima(
+                    train,
+                    seasonal=True,
+                    m=12,
+                    suppress_warnings=True,
+                    error_action='ignore',
+                    stepwise=True
+                )
+                
+                # Prever período de teste
+                predicted = model.predict(n_periods=test_size)
+                
+            else:
+                return {'error': f'Model type "{model_type}" not supported'}
+            
+            # Calcular métricas
+            actual = test.values
+            pred = np.array(predicted)
+            
+            # RMSE (Root Mean Square Error)
+            rmse = np.sqrt(np.mean((actual - pred) ** 2))
+            
+            # MAPE (Mean Absolute Percentage Error)
+            # Evita divisão por zero
+            non_zero_mask = actual != 0
+            if non_zero_mask.sum() > 0:
+                mape = np.mean(np.abs((actual[non_zero_mask] - pred[non_zero_mask]) / actual[non_zero_mask])) * 100
+            else:
+                mape = np.nan
+            
+            # Accuracy (simplificado como 100 - MAPE, limitado a 0-100)
+            accuracy = max(0, min(100, 100 - mape)) if not np.isnan(mape) else None
+            
+            return {
+                'actual': actual.tolist(),
+                'predicted': pred.tolist(),
+                'rmse': float(rmse),
+                'mape': float(mape) if not np.isnan(mape) else None,
+                'accuracy': float(accuracy) if accuracy else None,
+                'dates': [d.strftime('%Y-%m-%d') for d in test.index]
+            }
+            
+        except Exception as e:
+            return {'error': str(e)}
+
+    @staticmethod
+    def apply_stress_scenario(
+        forecast_df: pd.DataFrame,
+        shock_factor: float,
+        shock_type: str = 'multiplicative',
+        scenario_name: str = 'stress'
+    ) -> pd.DataFrame:
+        """
+        MÓDULO 4: Injeção de Cenários (Qualitativo)
+        
+        Permite "torcer" a previsão estatística com choques definidos pelo usuário.
+        
+        Exemplos:
+        - shock_factor=1.10, shock_type='multiplicative' -> Choque de +10%
+        - shock_factor=0.5, shock_type='additive' -> Soma 0.5 pontos
+        
+        Args:
+            forecast_df: DataFrame com colunas ['forecast', 'lower', 'upper']
+            shock_factor: Fator de choque a aplicar
+            shock_type: 'multiplicative' ou 'additive'
+            scenario_name: Nome do cenário (ex: 'otimista', 'pessimista')
+            
+        Returns:
+            pd.DataFrame: Forecast ajustado com nova coluna para cenário
+        """
+        if 'error' in forecast_df.columns:
+            return forecast_df
+        
+        result_df = forecast_df.copy()
+        
+        if shock_type == 'multiplicative':
+            # Multiplicar valores pelo fator
+            result_df[f'forecast_{scenario_name}'] = result_df['forecast'] * shock_factor
+            result_df[f'lower_{scenario_name}'] = result_df['lower'] * shock_factor
+            result_df[f'upper_{scenario_name}'] = result_df['upper'] * shock_factor
+            
+        elif shock_type == 'additive':
+            # Somar o fator aos valores
+            result_df[f'forecast_{scenario_name}'] = result_df['forecast'] + shock_factor
+            result_df[f'lower_{scenario_name}'] = result_df['lower'] + shock_factor
+            result_df[f'upper_{scenario_name}'] = result_df['upper'] + shock_factor
+            
+        else:
+            result_df['error'] = f'Unknown shock_type: {shock_type}'
+        
+        return result_df
+
+    @staticmethod
+    def calculate_cumulative_impact(
+        base_forecast: pd.Series,
+        stressed_forecast: pd.Series,
+        start_value: float = 100.0
+    ) -> pd.DataFrame:
+        """
+        MÓDULO 5: Transformação de Acumulação (UX de Cenários)
+        
+        Transforma variações mensais % em impacto acumulado para visualização
+        do efeito "Boca de Jacaré" - como pequenos choques mensais
+        se ampliam exponencialmente ao longo do tempo.
+        
+        Fórmula: Acumulado_t = Acumulado_{t-1} * (1 + variação_t/100)
+        
+        Args:
+            base_forecast: Série de variações mensais % do cenário base
+            stressed_forecast: Série de variações mensais % do cenário estressado
+            start_value: Valor inicial para acumulação (default 100 = base index)
+            
+        Returns:
+            pd.DataFrame: Colunas ['cumulative_base', 'cumulative_stressed', 'spread']
+        """
+        try:
+            # Transformar variações em fatores (1 + i/100)
+            base_factors = 1 + (base_forecast / 100)
+            stressed_factors = 1 + (stressed_forecast / 100)
+            
+            # Calcular acumulado via produto cumulativo
+            cumulative_base = (base_factors.cumprod() - 1) * 100
+            cumulative_stressed = (stressed_factors.cumprod() - 1) * 100
+            
+            # Calcular spread (diferença em pontos percentuais)
+            spread = cumulative_stressed - cumulative_base
+            
+            result = pd.DataFrame({
+                'cumulative_base': cumulative_base,
+                'cumulative_stressed': cumulative_stressed,
+                'spread_pp': spread
+            }, index=base_forecast.index)
+            
+            return result
+            
+        except Exception as e:
+            return pd.DataFrame({'error': [str(e)]})
+

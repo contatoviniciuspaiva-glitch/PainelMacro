@@ -1,16 +1,18 @@
 
 import React, { useEffect, useState } from 'react';
 import { fetchIndicatorData } from '../../services/api';
-import { 
-    TrendingUp, TrendingDown, Activity, Landmark, Scale, 
-    Thermometer, Gauge, Minus, Globe, Briefcase, 
-    CreditCard, DollarSign, Flag, ArrowRight, BarChart3, AlertTriangle, PenTool, Calculator, LineChart 
+import {
+    TrendingUp, TrendingDown, Activity, Landmark, Scale,
+    Thermometer, Gauge, Minus, Globe, Briefcase,
+    CreditCard, DollarSign, Flag, ArrowRight, BarChart3, AlertTriangle, PenTool, Calculator, LineChart
 } from 'lucide-react';
 import { MacroIndicator } from '../../config/indicators';
+import { MarketSignals } from './MarketSignals';
+import { Zap, Wallet } from 'lucide-react';
 
 interface DashboardProps {
     onSelectIndicator: (indicator: Partial<MacroIndicator>) => void;
-    onNavigate: (view: 'projection' | 'terminal') => void;
+    onNavigate: (view: 'projection' | 'terminal' | 'alphahunter' | 'portfolio') => void;
 }
 
 // Estrutura de dados
@@ -49,7 +51,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
             try {
                 // Fetch Paralelo Otimizado
                 const [
-                    ipca, ipcaServicos, selic, 
+                    ipca, ipcaServicos, selic,
                     transacoes, idp, reservas,
                     ibc, desemprego, varejo, servicos,
                     divida, primario, inadimplencia, concessoes
@@ -61,7 +63,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     fetchIndicatorData(22701, 'mensal'), // Transações Correntes
                     fetchIndicatorData(22885, 'mensal'), // IDP
                     fetchIndicatorData(3546, 'mensal'),  // Reservas Int.
-                    
+
                     // Col 2
                     fetchIndicatorData(24363, 'mensal'), // IBC-Br Dessazonalizado
                     fetchIndicatorData(24369, 'mensal'), // Desemprego
@@ -158,7 +160,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
         }
 
         return (
-            <div 
+            <div
                 onClick={onClick}
                 className={`
                     flex items-center justify-between py-2 px-3 border-b border-zinc-800/60 
@@ -175,7 +177,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     </div>
                     {subtext && <span className="text-[9px] text-zinc-600 font-medium mt-0.5">{subtext}</span>}
                 </div>
-                
+
                 <div className="text-right">
                     <span className={`text-sm font-mono font-bold tracking-tight ${valColor}`}>
                         {loading ? "..." : value}{unit}
@@ -227,7 +229,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
     return (
         <div className="h-full overflow-y-auto custom-scrollbar p-6 bg-[#09090b] text-zinc-300 font-sans">
             <div className="max-w-[1800px] mx-auto pb-12 space-y-6">
-                
+
                 {/* --- HEADER PANORAMA --- */}
                 <div className="flex flex-col md:flex-row items-end justify-between border-b border-zinc-800 pb-4 mb-2 gap-4">
                     <div>
@@ -250,61 +252,64 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     </div>
                 </div>
 
+                {/* --- HEAD-UP DISPLAY - MARKET SIGNALS --- */}
+                <MarketSignals />
+
                 {/* --- TOP HIGHLIGHTS --- */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <HighlightCard 
-                        label="Taxa Selic" 
-                        value={data?.selic.toFixed(2)} unit="%" 
-                        icon={<Scale size={14}/>} 
+                    <HighlightCard
+                        label="Taxa Selic"
+                        value={data?.selic.toFixed(2)} unit="%"
+                        icon={<Scale size={14} />}
                         color="bg-blue-500"
                     />
-                    <HighlightCard 
-                        label="IPCA (12 Meses)" 
-                        value={data?.ipca12m.toFixed(2)} unit="%" 
-                        icon={<Thermometer size={14}/>} 
+                    <HighlightCard
+                        label="IPCA (12 Meses)"
+                        value={data?.ipca12m.toFixed(2)} unit="%"
+                        icon={<Thermometer size={14} />}
                         color={data?.ipca12m > 4.5 ? "bg-rose-500" : "bg-emerald-500"}
                     />
-                    <HighlightCard 
-                        label="PIB (IBC-Br)" 
-                        value={data?.ibcBrVal.toFixed(1)} unit="pts" 
-                        icon={<BarChart3 size={14}/>} 
+                    <HighlightCard
+                        label="PIB (IBC-Br)"
+                        value={data?.ibcBrVal.toFixed(1)} unit="pts"
+                        icon={<BarChart3 size={14} />}
                         color="bg-amber-500"
-                        change={null} 
+                        change={null}
                     />
-                    <HighlightCard 
-                        label="Dívida/PIB" 
-                        value={data?.dividaBruta.toFixed(1)} unit="%" 
-                        icon={<Landmark size={14}/>} 
+                    <HighlightCard
+                        label="Dívida/PIB"
+                        value={data?.dividaBruta.toFixed(1)} unit="%"
+                        icon={<Landmark size={14} />}
                         color={data?.dividaBruta > 80 ? "bg-rose-500" : "bg-zinc-500"}
                     />
                 </div>
 
                 {/* --- MAIN GRID (3 COLUNAS) --- */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-auto">
-                    
+
                     {/* COL 1: PREÇOS & JUROS */}
-                    <SectionPanel title="Política Monetária & Preços" icon={<Thermometer size={12} className="text-rose-500"/>} borderColor="border-t-rose-500">
-                        <TerminalRow 
-                            label="IPCA (Oficial)" 
-                            value={data?.ipca12m.toFixed(2)} unit="%" 
+                    <SectionPanel title="Política Monetária & Preços" icon={<Thermometer size={12} className="text-rose-500" />} borderColor="border-t-rose-500">
+                        <TerminalRow
+                            label="IPCA (Oficial)"
+                            value={data?.ipca12m.toFixed(2)} unit="%"
                             subtext="Meta: 3.00% (+/- 1.5)"
                             colorOverride={data?.ipca12m > 4.5 ? "text-rose-500" : "text-emerald-500"}
                             highlight
-                            onClick={() => onSelectIndicator({code: 433, label: 'IPCA', defaultView: 'YOY'})}
+                            onClick={() => onSelectIndicator({ code: 433, label: 'IPCA', defaultView: 'YOY' })}
                         />
-                        <TerminalRow 
-                            label="IPCA Serviços" 
-                            value={data?.ipcaServicos12m.toFixed(2)} unit="%" 
+                        <TerminalRow
+                            label="IPCA Serviços"
+                            value={data?.ipcaServicos12m.toFixed(2)} unit="%"
                             subtext="Inflação Inercial"
                             colorOverride="text-amber-500"
-                            onClick={() => onSelectIndicator({code: 10843, label: 'IPCA Serviços', defaultView: 'YOY'})}
+                            onClick={() => onSelectIndicator({ code: 10843, label: 'IPCA Serviços', defaultView: 'YOY' })}
                         />
-                        <TerminalRow 
-                            label="Taxa Selic Meta" 
-                            value={data?.selic.toFixed(2)} unit="%" 
+                        <TerminalRow
+                            label="Taxa Selic Meta"
+                            value={data?.selic.toFixed(2)} unit="%"
                             subtext="Custo do Dinheiro"
                             colorOverride="text-blue-400"
-                            onClick={() => onSelectIndicator({code: 4189, label: 'Selic Meta', defaultView: 'MENSAL'})}
+                            onClick={() => onSelectIndicator({ code: 4189, label: 'Selic Meta', defaultView: 'MENSAL' })}
                         />
                         <div className="px-3 py-3 mt-2 bg-zinc-900/30 border-t border-zinc-800">
                             <div className="flex justify-between items-center">
@@ -318,69 +323,69 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     </SectionPanel>
 
                     {/* COL 2: ATIVIDADE REAL */}
-                    <SectionPanel title="Atividade Econômica Real" icon={<Gauge size={12} className="text-amber-500"/>} borderColor="border-t-amber-500">
-                        <TerminalRow 
-                            label="IBC-Br (Dessazonalizado)" 
-                            value={data?.ibcBrVal.toFixed(1)} unit=" pts" 
+                    <SectionPanel title="Atividade Econômica Real" icon={<Gauge size={12} className="text-amber-500" />} borderColor="border-t-amber-500">
+                        <TerminalRow
+                            label="IBC-Br (Dessazonalizado)"
+                            value={data?.ibcBrVal.toFixed(1)} unit=" pts"
                             trend={data?.ibcBrMom}
                             subtext={`Variação Mensal: ${data?.ibcBrMom > 0 ? '+' : ''}${data?.ibcBrMom.toFixed(2)}%`}
                             highlight
-                            onClick={() => onSelectIndicator({code: 24363, label: 'IBC-Br', defaultView: 'MENSAL'})}
+                            onClick={() => onSelectIndicator({ code: 24363, label: 'IBC-Br', defaultView: 'MENSAL' })}
                         />
-                        <TerminalRow 
-                            label="Taxa de Desemprego" 
-                            value={data?.desemprego.toFixed(1)} unit="%" 
+                        <TerminalRow
+                            label="Taxa de Desemprego"
+                            value={data?.desemprego.toFixed(1)} unit="%"
                             subtext="PNAD Contínua"
                             colorOverride={data?.desemprego > 9 ? "text-amber-500" : "text-emerald-500"} // Menor melhor
-                            onClick={() => onSelectIndicator({code: 24369, label: 'Desemprego', defaultView: 'MENSAL'})}
+                            onClick={() => onSelectIndicator({ code: 24369, label: 'Desemprego', defaultView: 'MENSAL' })}
                         />
-                        <TerminalRow 
-                            label="Vendas Varejo Ampliado" 
-                            value={data?.varejoAmpliadoYoy > 0 ? `+${data?.varejoAmpliadoYoy.toFixed(1)}` : data?.varejoAmpliadoYoy.toFixed(1)} unit="%" 
+                        <TerminalRow
+                            label="Vendas Varejo Ampliado"
+                            value={data?.varejoAmpliadoYoy > 0 ? `+${data?.varejoAmpliadoYoy.toFixed(1)}` : data?.varejoAmpliadoYoy.toFixed(1)} unit="%"
                             subtext="Variação Anual (YoY)"
                             trend={data?.varejoAmpliadoYoy}
-                            onClick={() => onSelectIndicator({code: 28473, label: 'Varejo Ampliado', defaultView: 'YOY'})}
+                            onClick={() => onSelectIndicator({ code: 28473, label: 'Varejo Ampliado', defaultView: 'YOY' })}
                         />
-                        <TerminalRow 
-                            label="Volume de Serviços" 
-                            value={data?.servicosYoy > 0 ? `+${data?.servicosYoy.toFixed(1)}` : data?.servicosYoy.toFixed(1)} unit="%" 
+                        <TerminalRow
+                            label="Volume de Serviços"
+                            value={data?.servicosYoy > 0 ? `+${data?.servicosYoy.toFixed(1)}` : data?.servicosYoy.toFixed(1)} unit="%"
                             subtext="Variação Anual (YoY)"
                             trend={data?.servicosYoy}
-                            onClick={() => onSelectIndicator({code: 28485, label: 'Volume de Serviços', defaultView: 'YOY'})}
+                            onClick={() => onSelectIndicator({ code: 28485, label: 'Volume de Serviços', defaultView: 'YOY' })}
                         />
                     </SectionPanel>
 
                     {/* COL 3: CONTAS NACIONAIS (Fiscal & Externo) */}
-                    <SectionPanel title="Contas Nacionais & Risco" icon={<Landmark size={12} className="text-blue-500"/>} borderColor="border-t-blue-500">
-                        <TerminalRow 
-                            label="Dívida Bruta / PIB" 
-                            value={data?.dividaBruta.toFixed(1)} unit="%" 
+                    <SectionPanel title="Contas Nacionais & Risco" icon={<Landmark size={12} className="text-blue-500" />} borderColor="border-t-blue-500">
+                        <TerminalRow
+                            label="Dívida Bruta / PIB"
+                            value={data?.dividaBruta.toFixed(1)} unit="%"
                             subtext="Solvência Soberana"
                             colorOverride={data?.dividaBruta > 78 ? "text-rose-500" : "text-zinc-300"}
                             highlight
-                            onClick={() => onSelectIndicator({code: 13762, label: 'Dívida Bruta', defaultView: 'MENSAL'})}
+                            onClick={() => onSelectIndicator({ code: 13762, label: 'Dívida Bruta', defaultView: 'MENSAL' })}
                         />
-                        <TerminalRow 
-                            label="Resultado Primário (12m)" 
-                            value={data?.primario12m.toFixed(2)} unit="%" 
+                        <TerminalRow
+                            label="Resultado Primário (12m)"
+                            value={data?.primario12m.toFixed(2)} unit="%"
                             subtext="Necessidade de Financiamento"
                             colorOverride={data?.primario12m >= 0 ? "text-emerald-500" : "text-rose-500"}
-                            onClick={() => onSelectIndicator({code: 5793, label: 'Resultado Primário', defaultView: 'MENSAL'})}
+                            onClick={() => onSelectIndicator({ code: 5793, label: 'Resultado Primário', defaultView: 'MENSAL' })}
                         />
                         <div className="border-t border-zinc-800 my-1"></div>
-                        <TerminalRow 
-                            label="Transações Correntes" 
-                            value={formatUSD(data?.transacoesCorrentes || 0)} 
+                        <TerminalRow
+                            label="Transações Correntes"
+                            value={formatUSD(data?.transacoesCorrentes || 0)}
                             subtext="Fluxo de Dólares (12m)"
                             colorOverride={(data?.transacoesCorrentes || 0) >= 0 ? "text-emerald-500" : "text-rose-500"}
-                            onClick={() => onSelectIndicator({code: 22701, label: 'Transações Correntes', defaultView: '12M'})}
+                            onClick={() => onSelectIndicator({ code: 22701, label: 'Transações Correntes', defaultView: '12M' })}
                         />
-                        <TerminalRow 
-                            label="Inadimplência PF" 
-                            value={data?.inadimplencia.toFixed(1)} unit="%" 
+                        <TerminalRow
+                            label="Inadimplência PF"
+                            value={data?.inadimplencia.toFixed(1)} unit="%"
                             subtext="Risco de Crédito"
                             colorOverride={data?.inadimplencia > 4 ? "text-rose-500" : "text-zinc-300"}
-                            onClick={() => onSelectIndicator({code: 21082, label: 'Inadimplência PF', defaultView: 'MENSAL'})}
+                            onClick={() => onSelectIndicator({ code: 21082, label: 'Inadimplência PF', defaultView: 'MENSAL' })}
                         />
                     </SectionPanel>
 
@@ -392,40 +397,62 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                         <PenTool className="text-purple-500" size={18} />
                         <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-widest">Ferramentas Avançadas</h3>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+
                         {/* Botão Terminal PRO */}
-                        <div 
+                        <div
                             onClick={() => onNavigate('terminal')}
-                            className="bg-[#0f0f11] border border-zinc-800 hover:border-blue-500 p-6 rounded-lg cursor-pointer group transition-all flex items-center justify-between"
+                            className="bg-[#0f0f11] border border-zinc-800 hover:border-blue-500 p-6 rounded-lg cursor-pointer group transition-all flex flex-col"
                         >
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-4 mb-3">
                                 <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-500 group-hover:bg-blue-500 group-hover:text-white transition-colors">
                                     <LineChart size={24} />
                                 </div>
-                                <div>
-                                    <h4 className="text-white font-bold text-lg mb-1">Terminal Gráfico PRO</h4>
-                                    <p className="text-zinc-500 text-xs">Análise técnica avançada com ferramentas de desenho, indicadores e múltiplos timeframes.</p>
-                                </div>
+                                <h4 className="text-white font-bold text-lg">Terminal PRO</h4>
                             </div>
-                            <ArrowRight className="text-zinc-700 group-hover:text-blue-500 transition-colors" />
+                            <p className="text-zinc-500 text-xs">Análise técnica avançada com ferramentas de desenho.</p>
                         </div>
 
                         {/* Botão Projections */}
-                        <div 
+                        <div
                             onClick={() => onNavigate('projection')}
-                            className="bg-[#0f0f11] border border-zinc-800 hover:border-emerald-500 p-6 rounded-lg cursor-pointer group transition-all flex items-center justify-between"
+                            className="bg-[#0f0f11] border border-zinc-800 hover:border-emerald-500 p-6 rounded-lg cursor-pointer group transition-all flex flex-col"
                         >
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-4 mb-3">
                                 <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-lg text-emerald-500 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
                                     <Calculator size={24} />
                                 </div>
-                                <div>
-                                    <h4 className="text-white font-bold text-lg mb-1">Simulador de Projeções</h4>
-                                    <p className="text-zinc-500 text-xs">Estime cenários futuros baseados em premissas de crescimento/queda sobre a base histórica.</p>
-                                </div>
+                                <h4 className="text-white font-bold text-lg">Projeções</h4>
                             </div>
-                            <ArrowRight className="text-zinc-700 group-hover:text-emerald-500 transition-colors" />
+                            <p className="text-zinc-500 text-xs">Estime cenários futuros com modelos econométricos.</p>
+                        </div>
+
+                        {/* Botão Alpha Hunter */}
+                        <div
+                            onClick={() => onNavigate('alphahunter')}
+                            className="bg-[#0f0f11] border border-zinc-800 hover:border-amber-500 p-6 rounded-lg cursor-pointer group transition-all flex flex-col"
+                        >
+                            <div className="flex items-center gap-4 mb-3">
+                                <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-500 group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                                    <Zap size={24} />
+                                </div>
+                                <h4 className="text-white font-bold text-lg">Alpha Hunter</h4>
+                            </div>
+                            <p className="text-zinc-500 text-xs">Encontre correlações entre seu CSV e dados macro.</p>
+                        </div>
+
+                        {/* Botão Efeito no Bolso */}
+                        <div
+                            onClick={() => onNavigate('portfolio')}
+                            className="bg-[#0f0f11] border border-zinc-800 hover:border-purple-500 p-6 rounded-lg cursor-pointer group transition-all flex flex-col"
+                        >
+                            <div className="flex items-center gap-4 mb-3">
+                                <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-lg text-purple-500 group-hover:bg-purple-500 group-hover:text-white transition-colors">
+                                    <Wallet size={24} />
+                                </div>
+                                <h4 className="text-white font-bold text-lg">Efeito no Bolso</h4>
+                            </div>
+                            <p className="text-zinc-500 text-xs">Simule impactos de choques macro na sua carteira.</p>
                         </div>
 
                     </div>
@@ -438,7 +465,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                         <span>DELAY: D+1 (DIAS ÚTEIS)</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <AlertTriangle size={10} className="text-amber-500"/>
+                        <AlertTriangle size={10} className="text-amber-500" />
                         <span>DADOS SUJEITOS A REVISÃO</span>
                     </div>
                 </div>

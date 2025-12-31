@@ -4,13 +4,17 @@ import { MENU_STRUCTURE, MacroIndicator, MacroCategory } from '../../config/indi
 import { ChartArea } from './ChartArea';
 import { EconomicDashboard } from './EconomicDashboard';
 import { EconometricLab } from './EconometricLab';
+import { QuantLab } from './QuantLab';
 import { CategoryDashboard } from './CategoryDashboard';
 import { ChartBuilder } from './ChartBuilder';
-import { Search, ChevronRight, Layers, Activity, RefreshCw, LayoutDashboard, PenTool } from 'lucide-react';
+import { Search, ChevronRight, Layers, Activity, RefreshCw, LayoutDashboard, PenTool, Zap, Wallet } from 'lucide-react';
 import { fetchAllIndicatorsMetadata } from '../../services/api';
 import { TerminalPro } from './Terminal/TerminalPro';
+import { MarketSignals } from './MarketSignals';
+import { AlphaHunter } from './AlphaHunter';
+import { PortfolioSimulator } from './PortfolioSimulator';
 
-type ViewMode = 'dashboard' | 'chart' | 'projection' | 'terminal' | 'categoryDashboard' | 'builder';
+type ViewMode = 'dashboard' | 'chart' | 'projection' | 'quantlab' | 'terminal' | 'categoryDashboard' | 'builder' | 'alphahunter' | 'portfolio';
 
 export const EconomyView: React.FC = () => {
   const [currentView, setCurrentView] = useState<ViewMode>('dashboard');
@@ -218,6 +222,18 @@ export const EconomyView: React.FC = () => {
             >
               <PenTool size={12} /> Studio Gráfico
             </button>
+            <button
+              onClick={() => setCurrentView('projection')}
+              className={`w-full text-left px-3 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all ${currentView === 'projection' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
+            >
+              <Activity size={12} /> Lab Econométrico
+            </button>
+            <button
+              onClick={() => setCurrentView('quantlab')}
+              className={`w-full text-left px-3 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all ${currentView === 'quantlab' ? 'bg-blue-900/50 text-blue-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+            >
+              <Activity size={12} /> Quant Lab (Projeções)
+            </button>
           </div>
 
           {filteredMenu.length === 0 && !loadingMenu ? (
@@ -300,6 +316,18 @@ export const EconomyView: React.FC = () => {
 
           {currentView === 'projection' && (
             <EconometricLab />
+          )}
+
+          {currentView === 'quantlab' && (
+            <QuantLab />
+          )}
+
+          {currentView === 'alphahunter' && (
+            <AlphaHunter />
+          )}
+
+          {currentView === 'portfolio' && (
+            <PortfolioSimulator />
           )}
         </div>
       </main>

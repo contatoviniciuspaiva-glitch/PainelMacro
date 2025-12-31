@@ -96,6 +96,49 @@ def test_models(activity, target, predictor, vol_series, df_var):
     else:
         print("❌ PCA returned empty")
 
+def test_forecasting(activity):
+    """Testes do Módulo de Previsão (Quant Lab)."""
+    print("\n--- TEST: ForecastingModels ---")
+    
+    from econometrics_engine import ForecastingModels
+    
+    # 1. ARIMA Forecast
+    print("Testing ARIMA Forecast...")
+    forecast = ForecastingModels.generate_forecast_arima(activity, periods=6)
+    if 'error' not in forecast.columns:
+        print(f"✅ ARIMA Forecast: {len(forecast)} periods")
+        print(f"   First forecast: {forecast['forecast'].iloc[0]:.2f}")
+        print(f"   CI width (first): {forecast['upper'].iloc[0] - forecast['lower'].iloc[0]:.2f}")
+    else:
+        print(f"❌ ARIMA Error: {forecast['error'].iloc[0]}")
+    
+    # 2. Backtest
+    print("Testing Backtest...")
+    bt = ForecastingModels.run_backtest(activity, test_size=12)
+    if 'error' not in bt:
+        print(f"✅ Backtest RMSE={bt['rmse']:.2f}, MAPE={bt['mape']:.2f}%")
+        print(f"   Accuracy: {bt['accuracy']:.1f}%")
+    else:
+        print(f"❌ Backtest Error: {bt['error']}")
+    
+    # 3. Scenario
+    print("Testing Scenario Injection...")
+    if 'error' not in forecast.columns:
+        stressed = ForecastingModels.apply_stress_scenario(
+            forecast, 
+            shock_factor=1.10, 
+            shock_type='multiplicative',
+            scenario_name='pessimista'
+        )
+        if 'error' not in stressed.columns:
+            base_val = stressed['forecast'].iloc[0]
+            stress_val = stressed['forecast_pessimista'].iloc[0]
+            print(f"✅ Scenario: Base={base_val:.2f}, Stressed={stress_val:.2f} (+10%)")
+        else:
+            print(f"❌ Scenario Error")
+    else:
+        print("⏭️ Skipping Scenario (no forecast available)")
+
 if __name__ == "__main__":
     print("🚀 Starting Econometrics Engine Tests...")
     
@@ -103,5 +146,6 @@ if __name__ == "__main__":
     
     test_sanitizer(activity)
     test_models(activity, target, predictor, vol_series, df_var)
+    test_forecasting(activity)
     
     print("\n🏁 Tests Completed.")

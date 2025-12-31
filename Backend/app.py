@@ -27,6 +27,7 @@ import pandas as pd
 # IMPORTANTE: Certifique-se de que o arquivo anterior foi salvo como 'etl_master.py'
 import etl_master 
 from datetime import datetime
+from typing import Optional, List
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -40,8 +41,13 @@ from sqlalchemy import create_engine, text
 
 # --- IMPORTAÇÕES LOCAIS ---
 from updater import cache, fetch_market_data, get_fed_radar_logic, get_news_radar_logic
-from econometrics_engine import MacroSanitizer, EconometricModels
+from econometrics_engine import MacroSanitizer, EconometricModels, ForecastingModels
 from scraper_investing import get_investing_calendar
+from data_sanitizer import DataSanitizer, create_sanitizer_with_ipca, get_transformation_summary
+from market_signals import MarketSignalEngine
+from insights_engine import InsightsEngine
+from alpha_hunter import AlphaHunter
+from stress_testing import stress_engine, SENSITIVITY_MATRIX
 
 # ==============================================================================
 # CONFIGURAÇÃO SUPABASE (CLIENTE API + ENGINE SQL)
@@ -679,9 +685,491 @@ def api_pca(req: PCARequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 # ==============================================================================
+# FORECASTING API ENDPOINTS (Quant Lab - Projeções)
+# ==============================================================================
+
+class ARIMAForecastRequest(BaseModel):
+    code: int
+    periods: int = 12
+
+@app.post("/api/forecast/arima")
+def api_forecast_arima(req: ARIMAForecastRequest):
+    """
+    Gera previsão Auto-ARIMA com intervalos de confiança (Fan Chart).
+    Retorna: forecast, lower, upper para períodos futuros.
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        result = ForecastingModels.generate_forecast_arima(series, req.periods)
+        
+        # Verificar erro
+        if 'error' in result.columns:
+            raise HTTPException(status_code=400, detail=result['error'].iloc[0])
+        
+        # Converter índice para string para JSON e limpar NaN
+        result.index = result.index.strftime('%Y-%m-%d')
+        result = result.fillna(0)  # Substituir NaN por 0
+        return result.to_dict()
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class DFMRequest(BaseModel):
+    codes: list[int]
+    k_factors: int = 1
+
+@app.post("/api/forecast/dfm")
+def api_dynamic_factor(req: DFMRequest):
+    """
+    Extrai fator dinâmico comum de múltiplas séries (Nowcasting).
+    Útil para criar Índice de Atividade agregado.
+    """
+    data_frames = []
+    for code in req.codes:
+        s = get_series_data(code)
+        if not s.empty:
+            s.name = f"series_{code}"
+            data_frames.append(s)
+    
+    if not data_frames:
+        raise HTTPException(status_code=404, detail="No valid series found")
+    
+    try:
+        # Merge séries
+        df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+        
+        if df_multi.empty:
+            raise HTTPException(status_code=400, detail="No overlapping data between series")
+        
+        result = ForecastingModels.extract_dynamic_factor(df_multi, req.k_factors)
+        
+        # Verificar erro
+        if 'error' in result.columns:
+            raise HTTPException(status_code=400, detail=result['error'].iloc[0])
+        
+        result.index = result.index.strftime('%Y-%m-%d')
+        return result.to_dict()
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class BacktestRequest(BaseModel):
+    code: int
+    model_type: str = "arima"
+    test_size: int = 12
+
+@app.post("/api/forecast/backtest")
+def api_backtest(req: BacktestRequest):
+    """
+    Walk-Forward Validation: testa modelo contra últimos N meses.
+    Retorna: actual, predicted, RMSE, MAPE, accuracy.
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        result = ForecastingModels.run_backtest(series, req.model_type, req.test_size)
+        
+        if 'error' in result:
+            raise HTTPException(status_code=400, detail=result['error'])
+        
+        # Limpar NaN de valores numéricos
+        for key in ['actual', 'predicted']:
+            if key in result and result[key]:
+                result[key] = [0 if pd.isna(v) else v for v in result[key]]
+        
+        if 'rmse' in result and pd.isna(result['rmse']):
+            result['rmse'] = 0
+        if 'mape' in result and pd.isna(result['mape']):
+            result['mape'] = 0
+        
+        return result
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class ScenarioRequest(BaseModel):
+    code: int
+    periods: int = 12
+    shock_factor: float
+    shock_type: str = "multiplicative"  # 'multiplicative' ou 'additive'
+    scenario_name: str = "stress"
+    cumulative_mode: bool = True  # Se True, calcula impacto acumulado para visualização
+
+@app.post("/api/forecast/scenario")
+def api_scenario(req: ScenarioRequest):
+    """
+    Gera previsão base e aplica choque de cenário.
+    Retorna: forecast base + cenário estressado + dados acumulados (se cumulative_mode=True).
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        # Primeiro gera forecast base
+        base_forecast = ForecastingModels.generate_forecast_arima(series, req.periods)
+        
+        if 'error' in base_forecast.columns:
+            raise HTTPException(status_code=400, detail=base_forecast['error'].iloc[0])
+        
+        # Aplica cenário estressado (choque sobre os valores brutos)
+        result = ForecastingModels.apply_stress_scenario(
+            base_forecast,
+            req.shock_factor,
+            req.shock_type,
+            req.scenario_name
+        )
+        
+        # Se modo acumulado ativado, calcular impacto composto (Boca de Jacaré)
+        if req.cumulative_mode:
+            base_series = result['forecast']
+            stressed_series = result[f'forecast_{req.scenario_name}']
+            
+            cumulative = ForecastingModels.calculate_cumulative_impact(
+                base_series,
+                stressed_series
+            )
+            
+            if 'error' not in cumulative.columns:
+                result['cumulative_base'] = cumulative['cumulative_base']
+                result['cumulative_stressed'] = cumulative['cumulative_stressed']
+                result['spread_pp'] = cumulative['spread_pp']
+        
+        result.index = result.index.strftime('%Y-%m-%d')
+        result = result.fillna(0)  # Substituir NaN por 0
+        return result.to_dict()
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ==============================================================================
+# COMMERCIAL GRADE ENDPOINTS
+# ==============================================================================
+
+@app.get("/api/market-signals")
+def api_market_signals():
+    """
+    Head-Up Display: Retorna sinais de mercado (Traffic Lights) para 4 pilares.
+    
+    O usuário sabe o "clima" do país em 5 segundos:
+    - 🟢 Verde: Favorável
+    - 🟡 Amarelo: Atenção
+    - 🔴 Vermelho: Risco Alto
+    """
+    try:
+        engine = MarketSignalEngine(get_series_data)
+        return engine.get_summary()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class InsightRequest(BaseModel):
+    code: int
+    indicator_name: Optional[str] = "Indicador"
+
+
+@app.post("/api/insights")
+def api_insights(req: InsightRequest):
+    """
+    Smart Insights: Gera texto explicativo automático para um indicador.
+    
+    Atua como "Analista IA" traduzindo estatísticas em linguagem acessível.
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found")
+    
+    try:
+        engine = InsightsEngine()
+        insights = engine.generate_insights(
+            series, 
+            indicator_name=req.indicator_name
+        )
+        return {"insights": insights, "code": req.code}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class SanitizeRequest(BaseModel):
+    code: int
+    deflate: bool = True
+    deseasonalize: bool = True
+    treat_covid: bool = True
+
+
+@app.post("/api/data/sanitize")
+def api_sanitize_data(req: SanitizeRequest):
+    """
+    Data Refinery: Aplica protocolo de saneamento de dados.
+    
+    Transforma dados brutos em dados limpos para modelagem:
+    - Deflação automática (IPCA)
+    - Dessazonalização (STL)
+    - Tratamento de outliers (COVID)
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found")
+    
+    try:
+        # Criar sanitizer com IPCA
+        sanitizer = create_sanitizer_with_ipca(get_series_data)
+        
+        # Aplicar sanitização
+        clean_series, metadata = sanitizer.sanitize(
+            series,
+            deflate=req.deflate,
+            deseasonalize=req.deseasonalize,
+            treat_covid=req.treat_covid
+        )
+        
+        # Converter para resposta JSON
+        result = {
+            "original": {
+                "data": series.dropna().to_dict(),
+                "length": len(series.dropna())
+            },
+            "sanitized": {
+                "data": clean_series.dropna().to_dict(),
+                "length": len(clean_series.dropna())
+            },
+            "transformations": get_transformation_summary(metadata),
+            "metadata": metadata
+        }
+        
+        # Converter índices datetime para string
+        result["original"]["data"] = {
+            str(k): v for k, v in result["original"]["data"].items()
+        }
+        result["sanitized"]["data"] = {
+            str(k): v for k, v in result["sanitized"]["data"].items()
+        }
+        
+        return result
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+
+@app.post("/api/alpha-hunter")
+async def api_alpha_hunter(file: str = None, series_name: str = "Minha Série"):
+    """
+    Alpha Hunter: Upload CSV e escaneia correlações com base BCB.
+    
+    Descobre quais indicadores macro antecedem ou explicam os dados do usuário.
+    Retorna top correlações com lag e confiança.
+    """
+    if not file:
+        raise HTTPException(status_code=400, detail="CSV content required")
+    
+    try:
+        hunter = AlphaHunter(get_series_data)
+        result = hunter.scan_from_csv(file, series_name)
+        
+        if 'error' in result:
+            raise HTTPException(status_code=400, detail=result['error'])
+        
+        return result
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class AlphaHunterRequest(BaseModel):
+    csv_content: str
+    series_name: str = "Minha Série"
+
+
+@app.post("/api/alpha-hunter/scan")
+def api_alpha_hunter_scan(req: AlphaHunterRequest):
+    """
+    Alpha Hunter (JSON): Escaneia correlações via JSON request.
+    """
+    try:
+        hunter = AlphaHunter(get_series_data)
+        result = hunter.scan_from_csv(req.csv_content, req.series_name)
+        
+        if 'error' in result:
+            raise HTTPException(status_code=400, detail=result['error'])
+        
+        return result
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- PORTFOLIO SIMULATOR ---
+
+PORTFOLIO_PROFILES = {
+    "conservador": {
+        "name": "Conservador / Pós-fixado",
+        "allocation": {"cdi": 0.6, "tesouro_ipca": 0.3, "fiis": 0.1},
+        "sensitivities": {
+            "selic": {"cdi": 1.0, "tesouro_ipca": -0.3, "fiis": -0.4},
+            "ipca": {"cdi": 0.0, "tesouro_ipca": 0.8, "fiis": -0.2},
+            "pib": {"cdi": 0.0, "tesouro_ipca": 0.1, "fiis": 0.3}
+        }
+    },
+    "moderado": {
+        "name": "Moderado / Balanceado",
+        "allocation": {"cdi": 0.3, "tesouro_ipca": 0.2, "fiis": 0.2, "acoes": 0.3},
+        "sensitivities": {
+            "selic": {"cdi": 1.0, "tesouro_ipca": -0.3, "fiis": -0.4, "acoes": -0.3},
+            "ipca": {"cdi": 0.0, "tesouro_ipca": 0.8, "fiis": -0.2, "acoes": -0.1},
+            "pib": {"cdi": 0.0, "tesouro_ipca": 0.1, "fiis": 0.3, "acoes": 0.8}
+        }
+    },
+    "arrojado": {
+        "name": "Arrojado / Bolsa",
+        "allocation": {"cdi": 0.1, "fiis": 0.2, "acoes": 0.5, "small_caps": 0.2},
+        "sensitivities": {
+            "selic": {"cdi": 1.0, "fiis": -0.4, "acoes": -0.3, "small_caps": -0.5},
+            "ipca": {"cdi": 0.0, "fiis": -0.2, "acoes": -0.1, "small_caps": -0.2},
+            "pib": {"cdi": 0.0, "fiis": 0.3, "acoes": 0.8, "small_caps": 1.2}
+        }
+    },
+    "empresario_varejo": {
+        "name": "Empresário / Varejo",
+        "allocation": {"receita": 0.6, "custos": 0.2, "margem": 0.2},
+        "sensitivities": {
+            "selic": {"receita": -0.2, "custos": 0.3, "margem": -0.5},
+            "ipca": {"receita": 0.8, "custos": 1.2, "margem": -0.4},
+            "pib": {"receita": 1.0, "custos": 0.3, "margem": 0.7},
+            "desemprego": {"receita": -0.5, "custos": 0.0, "margem": -0.5}
+        }
+    }
+}
+
+
+class PortfolioImpactRequest(BaseModel):
+    profile: str  # conservador, moderado, arrojado, empresario_varejo
+    shocks: dict  # {selic: +2, ipca: +1, pib: -0.5}
+
+
+@app.post("/api/portfolio/impact")
+def api_portfolio_impact(req: PortfolioImpactRequest):
+    """
+    Portfolio Simulator: Calcula impacto de choques macro na carteira/negócio.
+    
+    Retorna impacto estimado % por componente e total.
+    """
+    if req.profile not in PORTFOLIO_PROFILES:
+        raise HTTPException(status_code=400, detail=f"Profile not found. Valid: {list(PORTFOLIO_PROFILES.keys())}")
+    
+    profile = PORTFOLIO_PROFILES[req.profile]
+    allocation = profile["allocation"]
+    sensitivities = profile["sensitivities"]
+    
+    # Calcular impacto por componente
+    component_impacts = {}
+    total_impact = 0.0
+    
+    for component, weight in allocation.items():
+        component_impact = 0.0
+        
+        for shock_var, shock_value in req.shocks.items():
+            if shock_var in sensitivities:
+                sens = sensitivities[shock_var].get(component, 0)
+                component_impact += sens * shock_value
+        
+        component_impacts[component] = round(component_impact, 2)
+        total_impact += weight * component_impact
+    
+    # Interpretação
+    if total_impact > 2:
+        interpretation = "Cenário FAVORÁVEL para seu perfil"
+        sentiment = "positive"
+    elif total_impact < -2:
+        interpretation = "Cenário DESFAVORÁVEL para seu perfil"
+        sentiment = "negative"
+    else:
+        interpretation = "Impacto NEUTRO para seu perfil"
+        sentiment = "neutral"
+    
+    return {
+        "profile": profile["name"],
+        "shocks_applied": req.shocks,
+        "component_impacts": component_impacts,
+        "total_impact_pct": round(total_impact, 2),
+        "interpretation": interpretation,
+        "sentiment": sentiment
+    }
+
+
+@app.get("/api/portfolio/profiles")
+def api_portfolio_profiles():
+    """Lista perfis disponíveis para simulação."""
+    return {
+        name: {"name": p["name"], "components": list(p["allocation"].keys())}
+        for name, p in PORTFOLIO_PROFILES.items()
+    }
+
+
+
+# --- STRESS TESTING AVANÇADO ---
+
+class StressTestItem(BaseModel):
+    asset_type: str
+    value: float
+    name: Optional[str] = None
+
+
+class StressTestRequest(BaseModel):
+    portfolio: List[StressTestItem]
+    shocks: dict  # {selic: 2, dolar: 10, pib: -1, inflacao: 0.5}
+
+
+@app.get("/api/stress-test/assets")
+def api_stress_test_assets():
+    """
+    Lista ativos disponíveis para stress test, organizados por categoria.
+    
+    Retorna SENSITIVITY_MATRIX com labels e descrições.
+    """
+    return stress_engine.get_available_assets()
+
+
+@app.post("/api/stress-test")
+def api_stress_test(req: StressTestRequest):
+    """
+    Executa stress test completo na carteira.
+    
+    Calcula impacto em R$ para cada ativo baseado em SENSITIVITY_MATRIX.
+    Retorna breakdown por ativo com tooltips educativos.
+    """
+    try:
+        portfolio = [item.dict() for item in req.portfolio]
+        result = stress_engine.run_stress_test(portfolio, req.shocks)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Need to import List for the StressTestRequest model
+from typing import List
+
+
+# ==============================================================================
 # INICIALIZAÇÃO
 # ==============================================================================
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 10000))
     uvicorn.run("app:app", host="0.0.0.0", port=port)
+
