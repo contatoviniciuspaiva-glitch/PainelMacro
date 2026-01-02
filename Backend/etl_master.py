@@ -340,7 +340,7 @@ def calcular_limites_meta(df_meta_centro):
 
 
 def processar_nucleo_composto(conn):
-    print("⚗️ Calculando Média dos Núcleos (43399)...")
+    print("[INFO] Calculando Media dos Nucleos (43399)...")
     try:
         codigos_str = ','.join(map(str, CODIGOS_NUCLEOS_BRUTOS))
         query = f"SELECT date, value FROM economic_data WHERE series_code IN ({codigos_str})"
@@ -369,12 +369,12 @@ def processar_nucleo_composto(conn):
                 row['acum_12m'], row.get('three_month_annualized'), row.get('six_month_annualized')
             ))
         conn.commit()
-        print("   ✅ Média dos Núcleos salva.")
+        print("   [OK] Media dos Nucleos salva.")
     except Exception as e:
-        print(f"   ❌ Erro Núcleos: {e}")
+        print(f"   [ERROR] Erro Nucleos: {e}")
 
 def processar_externo_composto(conn):
-    print("🌍 Calculando TC + IDP (99003)...")
+    print("[INFO] Calculando TC + IDP (99003)...")
     try:
         query = """
             SELECT date, series_code, acum_12m FROM economic_data 
@@ -398,12 +398,12 @@ def processar_externo_composto(conn):
                 """
                 cur.execute(q, (row['date'], CODIGO_TC_IDP_SINTETICO, row['value'], row['value']))
             conn.commit()
-            print("   ✅ TC + IDP salvo.")
+            print("   [OK] TC + IDP salvo.")
     except Exception as e:
-        print(f"   ❌ Erro TC+IDP: {e}")
+        print(f"   [ERROR] Erro TC+IDP: {e}")
 
 def processar_diferencial_fgv(conn):
-    print("🔮 Calculando Diferencial de Expectativas (43999)...")
+    print("[INFO] Calculando Diferencial de Expectativas (43999)...")
     try:
         query = """
             SELECT date, series_code, value 
@@ -442,12 +442,12 @@ def processar_diferencial_fgv(conn):
                 ))
             
             conn.commit()
-            print("   ✅ Diferencial FGV calculado.")
+            print("   [OK] Diferencial FGV calculado.")
         else:
-            print("   ⚠️ Faltam dados da FGV (4394 ou 4395).")
+            print("   [WARN] Faltam dados da FGV (4394 ou 4395).")
 
     except Exception as e:
-        print(f"   ❌ Erro Diferencial FGV: {e}")
+        print(f"   [ERROR] Erro Diferencial FGV: {e}")
 
 
 # =============================================================================
@@ -459,7 +459,7 @@ def refresh_analytics_scatter_annual(conn):
     Atualiza a tabela analytics_scatter_annual com dados mais recentes.
     Inclui dados YTD do ano corrente.
     """
-    print("📊 Atualizando analytics_scatter_annual...")
+    print("[INFO] Atualizando analytics_scatter_annual...")
     try:
         cur = conn.cursor()
         
@@ -615,15 +615,15 @@ def refresh_analytics_scatter_annual(conn):
         # Conta registros inseridos
         cur.execute("SELECT COUNT(*) FROM analytics_scatter_annual")
         count = cur.fetchone()[0]
-        print(f"   ✅ analytics_scatter_annual atualizada: {count} anos.")
+        print(f"   [OK] analytics_scatter_annual atualizada: {count} anos.")
         
     except Exception as e:
-        print(f"   ❌ Erro ao atualizar analytics_scatter_annual: {e}")
+        print(f"   [ERROR] Erro ao atualizar analytics_scatter_annual: {e}")
         conn.rollback()
 
 
 def run_etl():
-    print("🚀 [1] Iniciando ETL Master (Completo)...")
+    print("[INFO] [1] Iniciando ETL Master (Completo)...")
     conn = None
     try:
         conn = psycopg2.connect(os.getenv("SUPABASE_DB_URL"))
@@ -637,7 +637,7 @@ def run_etl():
         if 432 not in existing_codes: rows.append((432, 'Meta Selic', 'percent'))
         if 1178 not in existing_codes: rows.append((1178, 'Selic Real', 'percent'))
 
-        print(f"🔎 [2] Lista de tarefas: {len(rows)} indicadores.")
+        print(f"[INFO] [2] Lista de tarefas: {len(rows)} indicadores.")
 
         # Datas de corte
         data_curta = (datetime.now() - timedelta(days=365*10)).strftime('%Y-%m-%d')
@@ -649,7 +649,7 @@ def run_etl():
             # Pula os calculados (Sintéticos)
             if codigo in [43399, CODIGO_TC_IDP_SINTETICO, CODIGO_DIFERENCIAL_FGV, 93522, 93523]: continue 
 
-            print(f"🔄 [{i+1}/{len(rows)}] {nome} ({codigo})...")
+            print(f"[INFO] [{i+1}/{len(rows)}] {nome} ({codigo})...")
 
             try:
                 # --- DOWNLOAD ---
@@ -673,7 +673,7 @@ def run_etl():
                         df = sgs.get([codigo], start=data_curta)
 
                 if df is None or df.empty:
-                    print(f"   ⚠️ Sem dados.")
+                    print(f"   [WARN] Sem dados.")
                     continue
 
                 # --- PROCESSAMENTO ---
@@ -711,7 +711,7 @@ def run_etl():
                 # --- NOVIDADE: CÁLCULO E INSERT DO TETO E PISO DA META (13521) ---
                 # ---------------------------------------------------------------------
                 if codigo == CODIGO_META:
-                    print("   📐 Calculando Teto e Piso da Meta...")
+                    print("   [INFO] Calculando Teto e Piso da Meta...")
                     df_teto, df_piso = calcular_limites_meta(df)
                     
                     # Salva Teto e Piso
@@ -727,14 +727,14 @@ def run_etl():
                              """
                              cur.execute(q_lim, (row_lim['date'], row_lim['series_code'], row_lim['value']))
                     conn.commit()
-                    print("   ✅ Teto e Piso salvos.")
+                    print("   [OK] Teto e Piso salvos.")
                 # ---------------------------------------------------------------------
 
                 time.sleep(0.1) # Respeita a API do BC
 
             except Exception as e:
                 conn.rollback()
-                print(f"   ❌ Erro em {nome}: {e}")
+                print(f"   [ERROR] Erro em {nome}: {e}")
 
         # --- CÁLCULOS PÓS-LOOP (INDICADORES SINTÉTICOS) ---
         processar_nucleo_composto(conn)
@@ -745,10 +745,10 @@ def run_etl():
         refresh_analytics_scatter_annual(conn)
 
     except Exception as e_crit:
-        print(f"❌ Falha Geral: {e_crit}")
+        print(f"[ERROR] Falha Geral: {e_crit}")
     finally:
         if conn: conn.close()
-        print("🏁 Fim.")
+        print("[DONE] Fim.")
 
 
 def run_scheduler():
@@ -760,11 +760,11 @@ def run_scheduler():
         from apscheduler.schedulers.blocking import BlockingScheduler
         from apscheduler.triggers.cron import CronTrigger
     except ImportError:
-        print("❌ APScheduler não instalado. Execute: pip install apscheduler")
+        print("[ERROR] APScheduler nao instalado. Execute: pip install apscheduler")
         return
     
-    print("⏰ Iniciando Scheduler ETL...")
-    print("   📅 Agendado para: 03:30 AM (diariamente)")
+    print("[INFO] Iniciando Scheduler ETL...")
+    print("   [INFO] Agendado para: 03:30 AM (diariamente)")
     print("   Pressione Ctrl+C para parar.\n")
     
     scheduler = BlockingScheduler()
@@ -781,7 +781,7 @@ def run_scheduler():
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):
-        print("\n🛑 Scheduler encerrado.")
+        print("\n[STOP] Scheduler encerrado.")
 
 
 if __name__ == "__main__":

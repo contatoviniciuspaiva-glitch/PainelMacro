@@ -1,13 +1,13 @@
 import sys
 import os
-print(f"🐍 Python Backend is running!")
-print(f"📂 Executable: {sys.executable}")
-print(f"📂 CWD: {os.getcwd()}")
+print(f"[INFO] Python Backend Initializing...")
+print(f"[INFO] Executable: {sys.executable}")
+print(f"[INFO] CWD: {os.getcwd()}")
 try:
     import uvicorn
-    print("✅ Uvicorn module found.")
+    print("[OK] Uvicorn module found.")
 except ImportError:
-    print("❌ Uvicorn module NOT found. Asking pip to install it...")
+    print("[ERROR] Uvicorn module NOT found. Asking pip to install it...")
     os.system(f"{sys.executable} -m pip install uvicorn fastapi")
     import uvicorn
 
@@ -15,15 +15,16 @@ import time
 import json
 from dotenv import load_dotenv
 
-# Força o carregamento do .env na pasta do script
+# Forca o carregamento do .env na pasta do script
 basedir = os.path.abspath(os.path.dirname(__file__))
 env_path = os.path.join(basedir, '.env')
 load_dotenv(env_path)
 
-print(f"📂 Tentando carregar .env de: {env_path}") # Log de debug
-print(f"🔑 SUPABASE_URL encontrada? {'Sim' if os.environ.get('SUPABASE_URL') else 'Não'}") # Log de debug
+print(f"[INFO] Tentando carregar .env de: {env_path}") # Log de debug
+print(f"[INFO] SUPABASE_URL encontrada? {'Sim' if os.environ.get('SUPABASE_URL') else 'Nao'}") # Log de debug
 import requests
-import pandas as pd 
+import pandas as pd
+import numpy as np
 # IMPORTANTE: Certifique-se de que o arquivo anterior foi salvo como 'etl_master.py'
 import etl_master 
 from datetime import datetime
@@ -36,10 +37,10 @@ from apscheduler.schedulers.background import BackgroundScheduler
 # --- IMPORTS DO SUPABASE ---
 from supabase import create_client, Client
 
-# --- IMPORTS NECESSÁRIOS PARA O SQL ---
+# --- IMPORTS NECESSARIOS PARA O SQL ---
 from sqlalchemy import create_engine, text
 
-# --- IMPORTAÇÕES LOCAIS ---
+# --- IMPORTACOES LOCAIS ---
 from updater import cache, fetch_market_data, get_fed_radar_logic, get_news_radar_logic
 from econometrics_engine import MacroSanitizer, EconometricModels, ForecastingModels
 from scraper_investing import get_investing_calendar
@@ -47,12 +48,21 @@ from data_sanitizer import DataSanitizer, create_sanitizer_with_ipca, get_transf
 from market_signals import MarketSignalEngine
 from insights_engine import InsightsEngine
 from alpha_hunter import AlphaHunter
-from stress_testing import stress_engine, SENSITIVITY_MATRIX
+from stress_testing import stress_engine
+from econometric_engine import econometric_engine
+from bcb import sgs
+from quant_pipeline import (
+    DiagnosticGuardian, 
+    CointegrationArchitect, 
+    ImpactEngine, 
+    ValidationAuditor,
+    pipeline_cache
+)
 
 # ==============================================================================
-# CONFIGURAÇÃO SUPABASE (CLIENTE API + ENGINE SQL)
+# CONFIGURACAO SUPABASE (CLIENTE API + ENGINE SQL)
 # ==============================================================================
-# Remove espaços e aspas extras que podem causar erro de "Invalid URL"
+# Remove espacos e aspas extras que podem causar erro de "Invalid URL"
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().replace("'", "").replace('"', "")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "").strip().replace("'", "").replace('"', "")
 
@@ -60,16 +70,16 @@ supabase = None
 if SUPABASE_URL and SUPABASE_KEY:
     try:
         if not SUPABASE_URL.startswith("http"):
-             print(f"⚠️ AVISO: A URL do Supabase parece inválida (sem http): {SUPABASE_URL[:10]}...")
+             print(f"[WARN] AVISO: A URL do Supabase parece invalida (sem http): {SUPABASE_URL[:10]}...")
 
         supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-        print("✅ Supabase API conectado com sucesso!")
+        print("[OK] Supabase API conectado com sucesso!")
     except Exception as e:
-        print(f"⚠️ Erro ao configurar Supabase API: {e}")
+        print(f"[WARN] Erro ao configurar Supabase API: {e}")
 else:
-    print("⚠️ Variáveis SUPABASE_URL ou SUPABASE_KEY não encontradas.")
+    print("[WARN] Variaveis SUPABASE_URL ou SUPABASE_KEY nao encontradas.")
 
-# Engine SQL (Mantendo a configuração robusta para PgBouncer/Porta 6543)
+# Engine SQL (Mantendo a configuracao robusta para PgBouncer/Porta 6543)
 SUPABASE_DB_URL = os.environ.get("SUPABASE_DB_URL") 
 engine = None
 
@@ -84,14 +94,14 @@ if SUPABASE_DB_URL:
                 "connect_timeout": 10
             }
         )
-        print("✅ Engine SQLAlchemy conectado com sucesso (Modo Pooler)!")
+        print("[OK] Engine SQLAlchemy conectado com sucesso (Modo Pooler)!")
     except Exception as e:
-        print(f"⚠️ Erro ao configurar Engine SQL: {e}")
+        print(f"[WARN] Erro ao configurar Engine SQL: {e}")
 else:
-    print("⚠️ Variável SUPABASE_DB_URL não encontrada.")
+    print("[WARN] Variavel SUPABASE_DB_URL nao encontrada.")
 
 # ==============================================================================
-# CONFIGURAÇÃO DA API
+# CONFIGURACAO DA API
 # ==============================================================================
 app = FastAPI(title="Market Dashboard Backend")
 
@@ -108,11 +118,11 @@ class MorningCallItem(BaseModel):
     html_content: str
 
 # ==============================================================================
-# AGENDADORES (ETL MASTER + MANUTENÇÃO)
+# AGENDADORES (ETL MASTER + MANUTENCAO)
 # ==============================================================================
 scheduler = BackgroundScheduler()
 
-# 1. ETL Master (Dados Econômicos) - Roda 05:00 AM (Brasília)
+# 1. ETL Master (Dados Economicos) - Roda 05:00 AM (Brasilia)
 # Substituindo o antigo etl_atividade pelo novo etl_master
 scheduler.add_job(
     etl_master.run_etl, 
@@ -122,36 +132,36 @@ scheduler.add_job(
     timezone='America/Sao_Paulo'
 )
 
-# 2. Manutenção / Ping (A cada 14 min para não hibernar no Render Grátis)
+# 2. Manutencao / Ping (A cada 14 min para nao hibernar no Render Gratis)
 def keep_alive():
     try:
         url = "https://api-painel-invest.onrender.com/" 
         response = requests.get(url)
-        print(f"💓 Ping de manutenção: {response.status_code}")
+        print(f" Ping de manutencao: {response.status_code}")
     except Exception as e:
-        print(f"⚠️ Erro no ping: {e}")
+        print(f" Erro no ping: {e}")
 
 scheduler.add_job(keep_alive, 'interval', minutes=14)
 
-# 3. Calendário Econômico (A cada 1 hora)
+# 3. Calendario Economico (A cada 1 hora)
 def check_and_update_calendar_job():
     check_and_update_calendar()
 
 scheduler.add_job(check_and_update_calendar_job, 'interval', minutes=60)
 
 scheduler.start()
-print("⏰ Agendador Global iniciado.")
+print(" Agendador Global iniciado.")
 
 # ==============================================================================
-# ROTA: ATUALIZAÇÃO: RECESSÕES
+# ROTA: ATUALIZACAO: RECESSOES
 # ==============================================================================
 def load_recessions_csv(engine):
-    print("📉 Processando Arquivo de Recessões...")
+    print(" Processando Arquivo de Recessoes...")
     
     file_path = 'recessoes.csv' 
     
     if not os.path.exists(file_path):
-        print(f"⚠️ Arquivo {file_path} não encontrado na raiz. Pulei essa etapa.")
+        print(f" Arquivo {file_path} nao encontrado na raiz. Pulei essa etapa.")
         return
 
     try:
@@ -170,7 +180,7 @@ def load_recessions_csv(engine):
         # Identifica colunas
         cols = [c for c in df.columns if 'Data' in c or 'Recess' in c]
         if len(cols) < 2:
-            print("⚠️ Colunas 'Data' e 'Recessão' não encontradas ou mal formatadas.")
+            print(" Colunas 'Data' e 'Recessao' nao encontradas ou mal formatadas.")
             return
 
         data_col = [c for c in cols if 'Data' in c][0]
@@ -209,7 +219,7 @@ def load_recessions_csv(engine):
         df = df.dropna(subset=['date_fixed'])
         
         if df.empty:
-            print("❌ Erro: Nenhuma data válida identificada.")
+            print(" Erro: Nenhuma data valida identificada.")
             return
 
         df_final = pd.DataFrame()
@@ -221,10 +231,10 @@ def load_recessions_csv(engine):
             df_final.to_sql('recessions', conn, if_exists='append', index=False)
             conn.commit()
             
-        print(f"✅ Histórico de Recessões importado: {len(df_final)} meses.")
+        print(f" Historico de Recessoes importado: {len(df_final)} meses.")
         
     except Exception as e:
-        print(f"❌ Erro crítico ao importar recessões: {e}")
+        print(f" Erro critico ao importar recessoes: {e}")
 
 # ==============================================================================
 # ROTA: ECONOMIA / INDICADORES (DUAL MODE: MENU & CHART)
@@ -238,18 +248,18 @@ def get_indicadores(
     agrupamento: str = None   # M, Q, Y
 ):
     if not engine:
-        return {"status": "error", "message": "Conexão SQL não configurada."}
+        return {"status": "error", "message": "Conexao SQL nao configurada."}
 
     try:
         # --- MODO MENU ---
         if code is None:
-            # (Código do menu igual ao anterior...)
+            # (Codigo do menu igual ao anterior...)
             query = text("SELECT DISTINCT series_code, display_name, category, unit FROM economic_data ORDER BY category, display_name")
             with engine.connect() as conn:
                 result = conn.execute(query).fetchall()
             return {"status": "success", "data": [{"codigo": r.series_code, "nome": r.display_name, "categoria": r.category} for r in result]}
 
-        # --- MODO GRÁFICO ---
+        # --- MODO GRAFICO ---
         query = text("""
             SELECT date, value, mom, yoy, acum_12m, ytd, three_month_annualized, six_month_annualized, unit, display_name, category
             FROM economic_data 
@@ -264,15 +274,15 @@ def get_indicadores(
 
         df['date'] = pd.to_datetime(df['date'])
 
-        # --- LÓGICA DE FILTRO DE DATA (AQUI MUDOU) ---
-        # 1. Se o usuário mandou datas específicas (O "Range" de 7 meses)
+        # --- LOGICA DE FILTRO DE DATA (AQUI MUDOU) ---
+        # 1. Se o usuario mandou datas especificas (O "Range" de 7 meses)
         if start_date:
             df = df[df['date'] >= pd.to_datetime(start_date)]
         
         if end_date:
             df = df[df['date'] <= pd.to_datetime(end_date)]
 
-        # 2. Se não mandou datas específicas, usa os atalhos (1y, 5y)
+        # 2. Se nao mandou datas especificas, usa os atalhos (1y, 5y)
         elif periodo != "all":
             data_fim = df['date'].max()
             if pd.notna(data_fim):
@@ -285,15 +295,15 @@ def get_indicadores(
         # --- AGRUPAMENTO (Trimestral/Semestral) ---
         if agrupamento and agrupamento != 'M':
             df.set_index('date', inplace=True)
-            # Regra inteligente: Taxas tiramos média, Fluxos nós somamos
+            # Regra inteligente: Taxas tiramos media, Fluxos nos somamos
             is_rate = 'percent' in str(df['unit'].iloc[0]) or 'level' in str(df['unit'].iloc[0])
             
-            agg_method = 'mean' if is_rate else 'last' # Padrão seguro
+            agg_method = 'mean' if is_rate else 'last' # Padrao seguro
             
             df = df.resample(agrupamento).agg({
                 'value': agg_method,
-                'mom': 'sum',         # Variação acumula
-                'yoy': 'last',        # YoY é o fechamento
+                'mom': 'sum',         # Variacao acumula
+                'yoy': 'last',        # YoY e o fechamento
                 'acum_12m': 'last',
                 'ytd': 'last',
                 'unit': 'first', 'display_name': 'first', 'category': 'first'
@@ -313,12 +323,12 @@ def get_indicadores(
         return {"status": "error", "message": str(e)}
 
 # ==============================================================================
-# LÓGICA: CARREGAR MORNING CALL DO BANCO
+# LOGICA: CARREGAR MORNING CALL DO BANCO
 # ==============================================================================
 def load_morning_call_db():
     if not supabase: return
 
-    print("📡 Buscando Morning Call no Banco de Dados...")
+    print(" Buscando Morning Call no Banco de Dados...")
     try:
         response = supabase.table("morning_calls")\
             .select("*")\
@@ -333,20 +343,20 @@ def load_morning_call_db():
                 "data": ultimo["data_resumo"],
                 "html_content": ultimo["html_content"]
             }
-            print(f"✅ Morning Call recuperado: {ultimo['titulo']}")
+            print(f" Morning Call recuperado: {ultimo['titulo']}")
         else:
-            print("⚠️ Nenhum Morning Call encontrado no banco.")
+            print(" Nenhum Morning Call encontrado no banco.")
             
     except Exception as e:
-        print(f"❌ Erro ao conectar no Supabase: {e}")
+        print(f" Erro ao conectar no Supabase: {e}")
 
 # ==============================================================================
-# LÓGICA: CALENDÁRIO ECONÔMICO
+# LOGICA: CALENDARIO ECONOMICO
 # ==============================================================================
 CALENDAR_FILE = "calendar_cache.json"
 
 def check_and_update_calendar():
-    print("📅 Verificando atualização do Calendário Econômico...")
+    print(" Verificando atualizacao do Calendario Economico...")
     try:
         should_update = False
         
@@ -366,14 +376,14 @@ def check_and_update_calendar():
             if data:
                 with open(CALENDAR_FILE, 'w', encoding='utf-8') as f:
                     json.dump(data, f, ensure_ascii=False, indent=4)
-                print("✅ Calendário atualizado com sucesso!")
+                print(" Calendario atualizado com sucesso!")
             else:
-                print("⚠️ O scraper não retornou dados. Mantendo cache antigo.")
+                print(" O scraper nao retornou dados. Mantendo cache antigo.")
             
     except Exception as e:
-        print(f"❌ Erro na verificação do calendário: {e}")
+        print(f" Erro na verificacao do calendario: {e}")
 
-# --- EXECUÇÃO INICIAL ---
+# --- EXECUCAO INICIAL ---
 check_and_update_calendar() 
 load_morning_call_db()      
 
@@ -383,11 +393,11 @@ load_morning_call_db()
 
 @app.get("/")
 def home():
-    return {"status": "online", "msg": "API Painel Invest Rodando 🚀 (Versão Data-First)"}
+    return {"status": "online", "msg": "API Painel Invest Rodando  (Versao Data-First)"}
 
 @app.post("/api/morning-call")
 def receive_morning_call(item: MorningCallItem):
-    # 1. Salva na Memória
+    # 1. Salva na Memoria
     cache.morning_call = item.dict()
     
     # 2. Salva no Supabase
@@ -399,9 +409,9 @@ def receive_morning_call(item: MorningCallItem):
                 "html_content": item.html_content
             }
             supabase.table("morning_calls").insert(data_insert).execute()
-            print(f"📝 Novo Morning Call salvo no Banco de Dados: {item.titulo}")
+            print(f" Novo Morning Call salvo no Banco de Dados: {item.titulo}")
         except Exception as e:
-            print(f"❌ Erro ao salvar no Supabase: {e}")
+            print(f" Erro ao salvar no Supabase: {e}")
 
     return {"status": "sucesso", "msg": "Morning Call atualizado e salvo no banco"}
 
@@ -428,12 +438,12 @@ def get_morning_call():
                 cache.morning_call = dados_formatados
                 return dados_formatados
         except Exception as e:
-            print(f"⚠️ Erro no fallback do banco: {e}")
+            print(f" Erro no fallback do banco: {e}")
 
     return {
-        "titulo": "Aguardando Análise da IA",
+        "titulo": "Aguardando Analise da IA",
         "data": datetime.now().strftime("%d/%m/%Y"),
-        "html_content": "<p><i>O sistema está aguardando o processamento do Morning Call pelo N8N...</i></p>"
+        "html_content": "<p><i>O sistema esta aguardando o processamento do Morning Call pelo N8N...</i></p>"
     }
 
 @app.get("/painel")
@@ -455,7 +465,7 @@ def get_painel():
     if cache.market_data: 
         return cache.market_data
         
-    raise HTTPException(status_code=503, detail="Dados de mercado indisponíveis")
+    raise HTTPException(status_code=503, detail="Dados de mercado indisponiveis")
 
 @app.get("/api/radar-fed")
 def get_fed():
@@ -469,7 +479,7 @@ def get_fed():
         return data
 
     if cache.fed_data: return cache.fed_data
-    raise HTTPException(status_code=503, detail="Dados do FED indisponíveis")
+    raise HTTPException(status_code=503, detail="Dados do FED indisponiveis")
 
 @app.get("/api/news")
 def get_news():
@@ -495,16 +505,16 @@ def get_economic_calendar():
                 data = json.load(f)
             return data
         except Exception as e:
-            return {"error": "Erro ao ler arquivo de calendário", "details": str(e)}
+            return {"error": "Erro ao ler arquivo de calendario", "details": str(e)}
     
-    return {"error": "Calendário ainda não disponível. O sistema está baixando os dados..."}
+    return {"error": "Calendario ainda nao disponivel. O sistema esta baixando os dados..."}
 
 @app.get("/admin/forcar-atualizacao-bcb")
 def force_update_bcb():
     try:
-        print("Iniciando atualização manual do ETL Master...")
+        print("Iniciando atualizacao manual do ETL Master...")
         etl_master.run_etl() 
-        return {"status": "sucesso", "mensagem": "Dados Econômicos atualizados na tabela economic_data!"}
+        return {"status": "sucesso", "mensagem": "Dados Economicos atualizados na tabela economic_data!"}
     except Exception as e:
         return {"status": "erro", "mensagem": str(e)}
 
@@ -685,7 +695,7 @@ def api_pca(req: PCARequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 # ==============================================================================
-# FORECASTING API ENDPOINTS (Quant Lab - Projeções)
+# FORECASTING API ENDPOINTS (Quant Lab - Projecoes)
 # ==============================================================================
 
 class ARIMAForecastRequest(BaseModel):
@@ -695,8 +705,8 @@ class ARIMAForecastRequest(BaseModel):
 @app.post("/api/forecast/arima")
 def api_forecast_arima(req: ARIMAForecastRequest):
     """
-    Gera previsão Auto-ARIMA com intervalos de confiança (Fan Chart).
-    Retorna: forecast, lower, upper para períodos futuros.
+    Gera previsao Auto-ARIMA com intervalos de confianca (Fan Chart).
+    Retorna: forecast, lower, upper para periodos futuros.
     """
     series = get_series_data(req.code)
     if series.empty:
@@ -709,7 +719,7 @@ def api_forecast_arima(req: ARIMAForecastRequest):
         if 'error' in result.columns:
             raise HTTPException(status_code=400, detail=result['error'].iloc[0])
         
-        # Converter índice para string para JSON e limpar NaN
+        # Converter indice para string para JSON e limpar NaN
         result.index = result.index.strftime('%Y-%m-%d')
         result = result.fillna(0)  # Substituir NaN por 0
         return result.to_dict()
@@ -726,8 +736,8 @@ class DFMRequest(BaseModel):
 @app.post("/api/forecast/dfm")
 def api_dynamic_factor(req: DFMRequest):
     """
-    Extrai fator dinâmico comum de múltiplas séries (Nowcasting).
-    Útil para criar Índice de Atividade agregado.
+    Extrai fator dinamico comum de multiplas series (Nowcasting).
+    Util para criar Indice de Atividade agregado.
     """
     data_frames = []
     for code in req.codes:
@@ -740,7 +750,7 @@ def api_dynamic_factor(req: DFMRequest):
         raise HTTPException(status_code=404, detail="No valid series found")
     
     try:
-        # Merge séries
+        # Merge series
         df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
         
         if df_multi.empty:
@@ -768,7 +778,7 @@ class BacktestRequest(BaseModel):
 @app.post("/api/forecast/backtest")
 def api_backtest(req: BacktestRequest):
     """
-    Walk-Forward Validation: testa modelo contra últimos N meses.
+    Walk-Forward Validation: testa modelo contra ultimos N meses.
     Retorna: actual, predicted, RMSE, MAPE, accuracy.
     """
     series = get_series_data(req.code)
@@ -781,7 +791,7 @@ def api_backtest(req: BacktestRequest):
         if 'error' in result:
             raise HTTPException(status_code=400, detail=result['error'])
         
-        # Limpar NaN de valores numéricos
+        # Limpar NaN de valores numericos
         for key in ['actual', 'predicted']:
             if key in result and result[key]:
                 result[key] = [0 if pd.isna(v) else v for v in result[key]]
@@ -804,13 +814,13 @@ class ScenarioRequest(BaseModel):
     shock_factor: float
     shock_type: str = "multiplicative"  # 'multiplicative' ou 'additive'
     scenario_name: str = "stress"
-    cumulative_mode: bool = True  # Se True, calcula impacto acumulado para visualização
+    cumulative_mode: bool = True  # Se True, calcula impacto acumulado para visualizacao
 
 @app.post("/api/forecast/scenario")
 def api_scenario(req: ScenarioRequest):
     """
-    Gera previsão base e aplica choque de cenário.
-    Retorna: forecast base + cenário estressado + dados acumulados (se cumulative_mode=True).
+    Gera previsao base e aplica choque de cenario.
+    Retorna: forecast base + cenario estressado + dados acumulados (se cumulative_mode=True).
     """
     series = get_series_data(req.code)
     if series.empty:
@@ -823,7 +833,7 @@ def api_scenario(req: ScenarioRequest):
         if 'error' in base_forecast.columns:
             raise HTTPException(status_code=400, detail=base_forecast['error'].iloc[0])
         
-        # Aplica cenário estressado (choque sobre os valores brutos)
+        # Aplica cenario estressado (choque sobre os valores brutos)
         result = ForecastingModels.apply_stress_scenario(
             base_forecast,
             req.shock_factor,
@@ -831,7 +841,7 @@ def api_scenario(req: ScenarioRequest):
             req.scenario_name
         )
         
-        # Se modo acumulado ativado, calcular impacto composto (Boca de Jacaré)
+        # Se modo acumulado ativado, calcular impacto composto (Boca de Jacare)
         if req.cumulative_mode:
             base_series = result['forecast']
             stressed_series = result[f'forecast_{req.scenario_name}']
@@ -864,10 +874,10 @@ def api_market_signals():
     """
     Head-Up Display: Retorna sinais de mercado (Traffic Lights) para 4 pilares.
     
-    O usuário sabe o "clima" do país em 5 segundos:
-    - 🟢 Verde: Favorável
-    - 🟡 Amarelo: Atenção
-    - 🔴 Vermelho: Risco Alto
+    O usuario sabe o "clima" do pais em 5 segundos:
+    -  Verde: Favoravel
+    -  Amarelo: Atencao
+    -  Vermelho: Risco Alto
     """
     try:
         engine = MarketSignalEngine(get_series_data)
@@ -884,9 +894,9 @@ class InsightRequest(BaseModel):
 @app.post("/api/insights")
 def api_insights(req: InsightRequest):
     """
-    Smart Insights: Gera texto explicativo automático para um indicador.
+    Smart Insights: Gera texto explicativo automatico para um indicador.
     
-    Atua como "Analista IA" traduzindo estatísticas em linguagem acessível.
+    Atua como "Analista IA" traduzindo estatisticas em linguagem acessivel.
     """
     series = get_series_data(req.code)
     if series.empty:
@@ -916,8 +926,8 @@ def api_sanitize_data(req: SanitizeRequest):
     Data Refinery: Aplica protocolo de saneamento de dados.
     
     Transforma dados brutos em dados limpos para modelagem:
-    - Deflação automática (IPCA)
-    - Dessazonalização (STL)
+    - Deflacao automatica (IPCA)
+    - Dessazonalizacao (STL)
     - Tratamento de outliers (COVID)
     """
     series = get_series_data(req.code)
@@ -928,7 +938,7 @@ def api_sanitize_data(req: SanitizeRequest):
         # Criar sanitizer com IPCA
         sanitizer = create_sanitizer_with_ipca(get_series_data)
         
-        # Aplicar sanitização
+        # Aplicar sanitizacao
         clean_series, metadata = sanitizer.sanitize(
             series,
             deflate=req.deflate,
@@ -950,7 +960,7 @@ def api_sanitize_data(req: SanitizeRequest):
             "metadata": metadata
         }
         
-        # Converter índices datetime para string
+        # Converter indices datetime para string
         result["original"]["data"] = {
             str(k): v for k, v in result["original"]["data"].items()
         }
@@ -966,12 +976,12 @@ def api_sanitize_data(req: SanitizeRequest):
 
 
 @app.post("/api/alpha-hunter")
-async def api_alpha_hunter(file: str = None, series_name: str = "Minha Série"):
+async def api_alpha_hunter(file: str = None, series_name: str = "Minha Serie"):
     """
-    Alpha Hunter: Upload CSV e escaneia correlações com base BCB.
+    Alpha Hunter: Upload CSV e escaneia correlacoes com base BCB.
     
-    Descobre quais indicadores macro antecedem ou explicam os dados do usuário.
-    Retorna top correlações com lag e confiança.
+    Descobre quais indicadores macro antecedem ou explicam os dados do usuario.
+    Retorna top correlacoes com lag e confianca.
     """
     if not file:
         raise HTTPException(status_code=400, detail="CSV content required")
@@ -991,17 +1001,18 @@ async def api_alpha_hunter(file: str = None, series_name: str = "Minha Série"):
 
 class AlphaHunterRequest(BaseModel):
     csv_content: str
-    series_name: str = "Minha Série"
+    series_name: str = "Minha Serie"
+    target_polarity: int = 1  # 1 (Sucesso/Vendas) ou -1 (Risco/Custo)
 
 
 @app.post("/api/alpha-hunter/scan")
 def api_alpha_hunter_scan(req: AlphaHunterRequest):
     """
-    Alpha Hunter (JSON): Escaneia correlações via JSON request.
+    Alpha Hunter (JSON): Escaneia correlacoes via JSON request.
     """
     try:
         hunter = AlphaHunter(get_series_data)
-        result = hunter.scan_from_csv(req.csv_content, req.series_name)
+        result = hunter.scan_from_csv(req.csv_content, req.series_name, req.target_polarity)
         
         if 'error' in result:
             raise HTTPException(status_code=400, detail=result['error'])
@@ -1016,7 +1027,7 @@ def api_alpha_hunter_scan(req: AlphaHunterRequest):
 
 PORTFOLIO_PROFILES = {
     "conservador": {
-        "name": "Conservador / Pós-fixado",
+        "name": "Conservador / Pos-fixado",
         "allocation": {"cdi": 0.6, "tesouro_ipca": 0.3, "fiis": 0.1},
         "sensitivities": {
             "selic": {"cdi": 1.0, "tesouro_ipca": -0.3, "fiis": -0.4},
@@ -1043,7 +1054,7 @@ PORTFOLIO_PROFILES = {
         }
     },
     "empresario_varejo": {
-        "name": "Empresário / Varejo",
+        "name": "Empresario / Varejo",
         "allocation": {"receita": 0.6, "custos": 0.2, "margem": 0.2},
         "sensitivities": {
             "selic": {"receita": -0.2, "custos": 0.3, "margem": -0.5},
@@ -1063,7 +1074,7 @@ class PortfolioImpactRequest(BaseModel):
 @app.post("/api/portfolio/impact")
 def api_portfolio_impact(req: PortfolioImpactRequest):
     """
-    Portfolio Simulator: Calcula impacto de choques macro na carteira/negócio.
+    Portfolio Simulator: Calcula impacto de choques macro na carteira/negocio.
     
     Retorna impacto estimado % por componente e total.
     """
@@ -1089,12 +1100,12 @@ def api_portfolio_impact(req: PortfolioImpactRequest):
         component_impacts[component] = round(component_impact, 2)
         total_impact += weight * component_impact
     
-    # Interpretação
+    # Interpretacao
     if total_impact > 2:
-        interpretation = "Cenário FAVORÁVEL para seu perfil"
+        interpretation = "Cenario FAVORAVEL para seu perfil"
         sentiment = "positive"
     elif total_impact < -2:
-        interpretation = "Cenário DESFAVORÁVEL para seu perfil"
+        interpretation = "Cenario DESFAVORAVEL para seu perfil"
         sentiment = "negative"
     else:
         interpretation = "Impacto NEUTRO para seu perfil"
@@ -1112,7 +1123,7 @@ def api_portfolio_impact(req: PortfolioImpactRequest):
 
 @app.get("/api/portfolio/profiles")
 def api_portfolio_profiles():
-    """Lista perfis disponíveis para simulação."""
+    """Lista perfis disponiveis para simulacao."""
     return {
         name: {"name": p["name"], "components": list(p["allocation"].keys())}
         for name, p in PORTFOLIO_PROFILES.items()
@@ -1120,7 +1131,7 @@ def api_portfolio_profiles():
 
 
 
-# --- STRESS TESTING AVANÇADO ---
+# --- STRESS TESTING AVANCADO ---
 
 class StressTestItem(BaseModel):
     asset_type: str
@@ -1136,9 +1147,9 @@ class StressTestRequest(BaseModel):
 @app.get("/api/stress-test/assets")
 def api_stress_test_assets():
     """
-    Lista ativos disponíveis para stress test, organizados por categoria.
+    Lista ativos disponiveis para stress test, organizados por categoria.
     
-    Retorna SENSITIVITY_MATRIX com labels e descrições.
+    Retorna SENSITIVITY_MATRIX com labels e descricoes.
     """
     return stress_engine.get_available_assets()
 
@@ -1165,11 +1176,602 @@ def api_stress_test(req: StressTestRequest):
 from typing import List
 
 
+
 # ==============================================================================
-# INICIALIZAÇÃO
+# MACRO LAB ENDPOINTS
+# ==============================================================================
+
+class SarimaRequest(BaseModel):
+    code: int
+    horizon: int = 12
+    freq: str = 'M'
+
+class GarchRequest(BaseModel):
+    code: int
+
+class SvarRequest(BaseModel):
+    shock_code: int
+    response_codes: List[int]
+    horizon: int = 24
+
+@app.post("/api/macro-lab/sarima")
+def api_run_sarima(req: SarimaRequest):
+    try:
+        data = sgs.get({str(req.code): req.code}, last=120) 
+        if data.empty: raise ValueError("No data found")
+        series = data[str(req.code)]
+        return econometric_engine.run_sarima(series, req.horizon, req.freq)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/macro-lab/garch")
+def api_run_garch(req: GarchRequest):
+    try:
+        data = sgs.get({str(req.code): req.code}, last=600) 
+        if data.empty: raise ValueError("No data found")
+        series = data[str(req.code)]
+        return econometric_engine.run_garch(series)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/macro-lab/svar")
+def api_run_svar(req: SvarRequest):
+    try:
+        codes = {str(c): c for c in [req.shock_code] + req.response_codes}
+        data = sgs.get(codes, last=120)
+        if data.empty: raise ValueError("No data found")
+        
+        return econometric_engine.run_svar_irf(
+            data, 
+            shock_var=str(req.shock_code), 
+            response_vars=[str(c) for c in req.response_codes], 
+            horizon=req.horizon
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# ==============================================================================
+# QUANT PIPELINE API ENDPOINTS (4-Phase Professional Econometric Pipeline)
+# ==============================================================================
+
+# Note: quant_pipeline imports are at the top of the file
+
+# --- Phase 1: Diagnostic Guardian ---
+
+class DiagnosticsRequest(BaseModel):
+    code: int
+
+@app.post("/api/quant/diagnostics")
+def api_quant_diagnostics(req: DiagnosticsRequest):
+    """
+    Phase 1: Testes de Estacionariedade (ADF, KPSS, PP).
+    
+    Retorna status da serie e recomendacao de diferenciacao se necessario.
+    """
+    # Check cache first
+    cached = pipeline_cache.get("diagnostics", {"code": req.code})
+    if cached:
+        return cached
+    
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        result = DiagnosticGuardian.run_all_stationarity_tests(series)
+        result["series_code"] = req.code
+        result["series_length"] = len(series)
+        
+        # Cache the result
+        pipeline_cache.set("diagnostics", {"code": req.code}, result)
+        
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class StructuralBreaksRequest(BaseModel):
+    code: int
+    min_segment: int = 24
+
+@app.post("/api/quant/structural-breaks")
+def api_quant_structural_breaks(req: StructuralBreaksRequest):
+    """
+    Phase 1: Deteccao de Quebras Estruturais (Chow Test).
+    
+    Retorna pontos de quebra detectados com sugestao de dummies.
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        result = DiagnosticGuardian.detect_structural_breaks(series, req.min_segment)
+        result["series_code"] = req.code
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class DifferencingRequest(BaseModel):
+    code: int
+    d: int = 1
+
+@app.post("/api/quant/differencing")
+def api_quant_differencing(req: DifferencingRequest):
+    """
+    Phase 1: Aplica diferenciacao de ordem d.
+    
+    Retorna serie diferenciada e re-executa testes de estacionariedade.
+    """
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        diff_series = DiagnosticGuardian.apply_differencing(series, req.d)
+        
+        # Re-run stationarity tests on differenced series
+        new_diagnostics = DiagnosticGuardian.run_all_stationarity_tests(diff_series)
+        
+        # Format output
+        diff_series.index = diff_series.index.strftime('%Y-%m-%d')
+        
+        return {
+            "original_length": len(series),
+            "differenced_length": len(diff_series),
+            "d_applied": req.d,
+            "differenced_series": diff_series.to_dict(),
+            "new_diagnostics": new_diagnostics
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Phase 2: Cointegration Architect ---
+
+class CointegrationRequest(BaseModel):
+    codes: List[int]
+    k_ar_diff: int = 1
+
+@app.post("/api/quant/cointegration")
+def api_quant_cointegration(req: CointegrationRequest):
+    """
+    Phase 2: Teste de Johansen para Cointegracao.
+    
+    Retorna rank de cointegracao e decisao (VECM ou VAR em diferencas).
+    """
+    if len(req.codes) < 2:
+        raise HTTPException(status_code=400, detail="Need at least 2 series for cointegration test")
+    
+    # Check cache
+    cache_params = {"codes": sorted(req.codes), "k_ar_diff": req.k_ar_diff}
+    cached = pipeline_cache.get("cointegration", cache_params)
+    if cached:
+        return cached
+    
+    # Fetch all series
+    data_frames = []
+    for code in req.codes:
+        s = get_series_data(code)
+        if not s.empty:
+            s.name = f"series_{code}"
+            data_frames.append(s)
+    
+    if len(data_frames) < 2:
+        raise HTTPException(status_code=404, detail="Not enough valid series found")
+    
+    df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+    
+    if df_multi.empty or len(df_multi) < 50:
+        raise HTTPException(status_code=400, detail="Insufficient overlapping data between series")
+    
+    try:
+        result = CointegrationArchitect.test_johansen(df_multi, k_ar_diff=req.k_ar_diff)
+        result["series_codes"] = req.codes
+        result["n_observations"] = len(df_multi)
+        
+        # Cache
+        pipeline_cache.set("cointegration", cache_params, result)
+        
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class VECMRequest(BaseModel):
+    codes: List[int]
+    k_ar_diff: int = 1
+    coint_rank: int = 1
+
+@app.post("/api/quant/vecm")
+def api_quant_vecm(req: VECMRequest):
+    """
+    Phase 2: Ajusta modelo VECM (se cointegrado).
+    
+    Retorna coeficientes de ajuste (alpha) e vetores de cointegracao (beta).
+    """
+    if len(req.codes) < 2:
+        raise HTTPException(status_code=400, detail="Need at least 2 series for VECM")
+    
+    # Fetch all series
+    data_frames = []
+    for code in req.codes:
+        s = get_series_data(code)
+        if not s.empty:
+            s.name = f"series_{code}"
+            data_frames.append(s)
+    
+    if len(data_frames) < 2:
+        raise HTTPException(status_code=404, detail="Not enough valid series found")
+    
+    df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+    
+    try:
+        result = CointegrationArchitect.fit_vecm(
+            df_multi, 
+            k_ar_diff=req.k_ar_diff, 
+            coint_rank=req.coint_rank
+        )
+        result["series_codes"] = req.codes
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class VARDiffRequest(BaseModel):
+    codes: List[int]
+    maxlags: int = 12
+
+@app.post("/api/quant/var-diff")
+def api_quant_var_diff(req: VARDiffRequest):
+    """
+    Phase 2: Ajusta VAR em diferencas (quando nao cointegrado).
+    
+    Primeiro diferencia todas as series, depois ajusta VAR.
+    """
+    if len(req.codes) < 2:
+        raise HTTPException(status_code=400, detail="Need at least 2 series for VAR")
+    
+    # Fetch all series
+    data_frames = []
+    for code in req.codes:
+        s = get_series_data(code)
+        if not s.empty:
+            s.name = f"series_{code}"
+            data_frames.append(s)
+    
+    if len(data_frames) < 2:
+        raise HTTPException(status_code=404, detail="Not enough valid series found")
+    
+    df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+    
+    try:
+        result = CointegrationArchitect.fit_var_in_differences(df_multi, req.maxlags)
+        result["series_codes"] = req.codes
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Phase 3: Impact Engine ---
+
+class LocalProjectionsRequest(BaseModel):
+    codes: List[int]
+    shock_code: int
+    response_code: int
+    horizons: int = 12
+
+@app.post("/api/quant/local-projections")
+def api_quant_local_projections(req: LocalProjectionsRequest):
+    """
+    Phase 3A: Local Projections (Jorda).
+    
+    Impulso-resposta robusto. Mais moderno que VAR-IRF tradicional.
+    """
+    # Check cache
+    cache_params = {
+        "codes": sorted(req.codes),
+        "shock": req.shock_code,
+        "response": req.response_code,
+        "horizons": req.horizons
+    }
+    cached = pipeline_cache.get("local_projections", cache_params)
+    if cached:
+        return cached
+    
+    # Fetch all series
+    data_frames = []
+    shock_col = None
+    response_col = None
+    
+    for code in req.codes:
+        s = get_series_data(code)
+        if not s.empty:
+            col_name = f"series_{code}"
+            s.name = col_name
+            data_frames.append(s)
+            
+            if code == req.shock_code:
+                shock_col = col_name
+            if code == req.response_code:
+                response_col = col_name
+    
+    if not data_frames or not shock_col or not response_col:
+        raise HTTPException(status_code=404, detail="Required series not found")
+    
+    df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+    
+    try:
+        result = ImpactEngine.compute_local_projections(
+            df_multi,
+            shock_var=shock_col,
+            response_var=response_col,
+            horizons=req.horizons
+        )
+        result["shock_code"] = req.shock_code
+        result["response_code"] = req.response_code
+        
+        # Cache
+        pipeline_cache.set("local_projections", cache_params, result)
+        
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class PassThroughRequest(BaseModel):
+    base_code: int
+    response_code: int
+    shock_pct: float = 10.0
+    periods: int = 12
+
+@app.post("/api/quant/pass-through")
+def api_quant_pass_through(req: PassThroughRequest):
+    """
+    Phase 3A: Calculo de Pass-Through (Elasticidade).
+    
+    Exemplo: +10% Dolar  +X% IPCA em 12 meses.
+    """
+    codes = [req.base_code, req.response_code]
+    
+    # Fetch series
+    data_frames = []
+    for code in codes:
+        s = get_series_data(code)
+        if not s.empty:
+            s.name = f"series_{code}"
+            data_frames.append(s)
+    
+    if len(data_frames) < 2:
+        raise HTTPException(status_code=404, detail="Required series not found")
+    
+    df_multi = pd.concat(data_frames, axis=1, join='inner').dropna()
+    
+    try:
+        result = ImpactEngine.compute_pass_through(
+            df_multi,
+            base_var=f"series_{req.base_code}",
+            response_var=f"series_{req.response_code}",
+            shock_pct=req.shock_pct,
+            periods=req.periods
+        )
+        result["base_code"] = req.base_code
+        result["response_code"] = req.response_code
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class MarkovSwitchingRequest(BaseModel):
+    code: int
+    k_regimes: int = 2
+    order: int = 2
+
+@app.post("/api/quant/markov-switching")
+def api_quant_markov_switching(req: MarkovSwitchingRequest):
+    """
+    Phase 3B: Markov Switching (Regime Detection).
+    
+    Detecta mudancas de regime (expansao vs recessao) com probabilidades.
+    """
+    # Check cache
+    cache_params = {"code": req.code, "k_regimes": req.k_regimes, "order": req.order}
+    cached = pipeline_cache.get("markov_switching", cache_params)
+    if cached:
+        return cached
+    
+    series = get_series_data(req.code)
+    if series.empty:
+        raise HTTPException(status_code=404, detail="Series not found or empty")
+    
+    try:
+        result = ImpactEngine.fit_markov_switching(
+            series,
+            k_regimes=req.k_regimes,
+            order=req.order
+        )
+        result["series_code"] = req.code
+        
+        # Cache (long TTL for heavy computation)
+        pipeline_cache.set("markov_switching", cache_params, result)
+        
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Phase 4: Validation Auditor ---
+
+class ValidationRequest(BaseModel):
+    code: int
+    model_type: str = "arima"
+    test_size: int = 12
+
+@app.post("/api/quant/validate")
+async def api_quant_validate(req: ValidationRequest):
+    """
+    Phase 4: Validacao Completa do Modelo.
+    
+    Gera backtesting e diagnosticos de residuos (Ljung-Box, normalidade).
+    Retorna "Laudo Tecnico" com status de aprovacao.
+    """
+    import asyncio
+    import concurrent.futures
+    
+    print(f"[DEBUG] /api/quant/validate called with code={req.code}, model_type={req.model_type}")
+    
+    def run_validation_sync():
+        """Run CPU-intensive validation in thread pool to avoid blocking event loop"""
+        try:
+            print(f"[DEBUG] Fetching series data...")
+            series = get_series_data(req.code)
+            print(f"[DEBUG] Series fetched: {len(series)} points, empty={series.empty}")
+            
+            if series.empty:
+                return {"error": "Series not found or empty", "error_code": 404}
+            
+            print(f"[DEBUG] Running backtest...")
+            # Run backtest to get residuals
+            backtest_result = ForecastingModels.run_backtest(
+                series, 
+                model_type=req.model_type, 
+                test_size=req.test_size
+            )
+            print(f"[DEBUG] Backtest result keys: {list(backtest_result.keys())}")
+            
+            if 'error' in backtest_result:
+                return {"error": backtest_result['error'], "error_code": 400}
+            
+            print(f"[DEBUG] Calculating residuals...")
+            # Calculate residuals from backtest
+            actual = np.array(backtest_result['actual'])
+            predicted = np.array(backtest_result['predicted'])
+            residuals = pd.Series(actual - predicted)
+            print(f"[DEBUG] Residuals calculated: {len(residuals)} points")
+            
+            print(f"[DEBUG] Generating validation report...")
+            # Generate validation report
+            validation_report = ValidationAuditor.generate_validation_report(residuals)
+            print(f"[DEBUG] Validation report generated")
+            
+            # Combine with backtest metrics
+            result = {
+                "backtest": {
+                    "actual": backtest_result['actual'],
+                    "predicted": backtest_result['predicted'],
+                    "dates": backtest_result['dates'],
+                    "rmse": backtest_result['rmse'],
+                    "mape": backtest_result['mape'],
+                    "accuracy": backtest_result['accuracy']
+                },
+                "validation": validation_report,
+                "series_code": req.code,
+                "model_type": req.model_type
+            }
+            
+            print(f"[DEBUG] Returning result successfully")
+            return result
+        except Exception as e:
+            print(f"[DEBUG] Exception in sync function: {type(e).__name__}: {e}")
+            import traceback
+            traceback.print_exc()
+            return {"error": str(e), "error_code": 500}
+    
+    def sanitize_for_json(obj):
+        if isinstance(obj, dict):
+            return {k: sanitize_for_json(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [sanitize_for_json(v) for v in obj]
+        elif isinstance(obj, (np.integer, int)): # Handles np.int64, np.int32, etc.
+            return int(obj)
+        elif isinstance(obj, (np.floating, float)): # Handles np.float64, np.float32, etc.
+            return float(obj)
+        elif isinstance(obj, (np.ndarray,)): 
+            return sanitize_for_json(obj.tolist())
+        elif isinstance(obj, pd.Series):
+            return sanitize_for_json(obj.tolist())
+        elif isinstance(obj, pd.DataFrame):
+            return sanitize_for_json(obj.to_dict(orient='records'))
+        elif pd.isna(obj):
+            return None
+        # Bulletproof: Keep primitives, stringify everything else (Timestamp, bool_, complex, etc)
+        if isinstance(obj, (str, int, float, bool, type(None))):
+            return obj
+        return str(obj)
+
+    try:
+        # Run CPU-intensive work in thread pool to prevent blocking event loop
+        loop = asyncio.get_event_loop()
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            result = await loop.run_in_executor(executor, run_validation_sync)
+        
+        # Check for errors from the sync function
+        if isinstance(result, dict) and 'error' in result and 'error_code' in result:
+            raise HTTPException(status_code=result['error_code'], detail=result['error'])
+        
+        return sanitize_for_json(result)
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[DEBUG] Exception caught: {type(e).__name__}: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class ResidualDiagnosticsRequest(BaseModel):
+    residuals: List[float]
+
+@app.post("/api/quant/residual-diagnostics")
+def api_quant_residual_diagnostics(req: ResidualDiagnosticsRequest):
+    """
+    Phase 4: Diagnosticos de residuos (fornecidos manualmente).
+    
+    Para uso quando residuos ja foram calculados no frontend.
+    """
+    if len(req.residuals) < 10:
+        raise HTTPException(status_code=400, detail="Need at least 10 residuals")
+    
+    try:
+        residuals = pd.Series(req.residuals)
+        result = ValidationAuditor.generate_validation_report(residuals)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# --- Cache Management ---
+
+@app.get("/api/quant/cache-stats")
+def api_quant_cache_stats():
+    """
+    Retorna estatisticas do cache do pipeline.
+    """
+    return pipeline_cache.stats()
+
+
+@app.post("/api/quant/cache-clear")
+def api_quant_cache_clear():
+    """
+    Limpa todo o cache do pipeline.
+    """
+    pipeline_cache.clear()
+    return {"status": "success", "message": "Cache cleared"}
+
+
+# ==============================================================================
+# INICIALIZACAO
 # ==============================================================================
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 10000))
-    uvicorn.run("app:app", host="0.0.0.0", port=port)
+    # Configure uvicorn with longer timeout for CPU-intensive operations like auto_arima
+    uvicorn.run(
+        "app:app", 
+        host="0.0.0.0", 
+        port=port,
+        timeout_keep_alive=120,  # Keep connection alive for 2 minutes
+        limit_concurrency=100
+    )
 
