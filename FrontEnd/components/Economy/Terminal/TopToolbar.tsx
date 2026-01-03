@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { Search, BarChart2, ChevronDown, Camera, List, Activity, Maximize, ChevronLeft, BarChart3, TrendingUp, Plus, SlidersHorizontal, Check, Download, Calculator } from 'lucide-react';
+import { Search, ChevronDown, Camera, List, Activity, Maximize, ChevronLeft, BarChart3, TrendingUp, Plus, SlidersHorizontal, Check, Download, Calculator } from 'lucide-react';
 import { MacroIndicator } from '../../../config/indicators';
 import { ActiveIndicator } from './TerminalPro';
 
@@ -54,7 +54,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
         }
     };
 
-    const ActiveIcon = () => { const current = chartTypes.find(t => t.id === activeType); const Icon = current ? current.icon : BarChart2; return <Icon size={18} />; };
+    const ActiveIcon = () => { const current = chartTypes.find(t => t.id === activeType); const Icon = current ? current.icon : BarChart3; return <Icon size={18} />; };
     const getAnalysisLabel = (id: string) => DB_COLUMNS.find(o => o.id === id)?.short || 'Dados';
 
     return (

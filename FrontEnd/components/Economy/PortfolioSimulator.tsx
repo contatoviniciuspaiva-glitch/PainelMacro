@@ -175,6 +175,8 @@ export const PortfolioSimulator: React.FC = () => {
         }
     };
 
+    const totalInvested = portfolio.reduce((sum, p) => sum + (p.value || 0), 0);
+
     return (
         <div className="h-full overflow-y-auto custom-scrollbar p-6 bg-[#0a0a0c]">
             <div className="max-w-7xl mx-auto space-y-6">
@@ -216,10 +218,10 @@ export const PortfolioSimulator: React.FC = () => {
                                             <span className="text-sm text-zinc-300">{label}</span>
                                         </div>
                                         <span className={`text-sm font-mono font-bold px-2 py-0.5 rounded ${shocks[key] > 0
-                                                ? 'text-rose-400 bg-rose-500/10'
-                                                : shocks[key] < 0
-                                                    ? 'text-emerald-400 bg-emerald-500/10'
-                                                    : 'text-zinc-500 bg-zinc-800'
+                                            ? 'text-rose-400 bg-rose-500/10'
+                                            : shocks[key] < 0
+                                                ? 'text-emerald-400 bg-emerald-500/10'
+                                                : 'text-zinc-500 bg-zinc-800'
                                             }`}>
                                             {shocks[key] > 0 ? '+' : ''}{shocks[key]}%
                                         </span>
@@ -382,7 +384,7 @@ export const PortfolioSimulator: React.FC = () => {
                 <div className="bg-zinc-900/30 border border-zinc-800 rounded-xl p-6">
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
-                            Sua Carteira
+                            Sua Carteira <span className="ml-2 text-zinc-300 font-mono text-xs normal-case">{formatBRL(totalInvested)}</span>
                         </h3>
                         <button
                             onClick={addPortfolioItem}

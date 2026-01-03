@@ -1,8 +1,8 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    Activity, TrendingUp, Shuffle, Zap, BarChart2, Layers,
-    Play, AlertCircle, Info, ChevronRight, CheckCircle2
+    Activity, TrendingUp, Shuffle, Zap, BarChart3, Layers,
+    Play, AlertCircle, Info, ChevronRight, CheckCircle
 } from 'lucide-react';
 import { fetchAllIndicatorsMetadata } from '../../services/api';
 import { MENU_STRUCTURE, MacroIndicator } from '../../config/indicators';
@@ -436,7 +436,7 @@ export const EconometricLab: React.FC = () => {
                             <div className="bg-[#09090b] border border-zinc-800 rounded-lg p-1 min-h-[400px] relative">
                                 {!hpResult && !grangerResult && !garchResult && !varResult && !pcaResult && !loading && (
                                     <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-600">
-                                        <BarChart2 size={48} className="opacity-20 mb-4" />
+                                        <BarChart3 size={48} className="opacity-20 mb-4" />
                                         <p className="text-xs font-mono">Selecione os parâmetros e execute o modelo.</p>
                                     </div>
                                 )}
@@ -466,7 +466,7 @@ export const EconometricLab: React.FC = () => {
                                 {activeModel === 'granger' && grangerResult && (
                                     <div className="p-8 flex flex-col items-center justify-center h-full">
                                         <div className={`w-24 h-24 rounded-full flex items-center justify-center mb-6 ${grangerResult.is_causal ? 'bg-emerald-500/20 text-emerald-500' : 'bg-zinc-800/50 text-zinc-500'}`}>
-                                            {grangerResult.is_causal ? <CheckCircle2 size={48} /> : <Info size={48} />}
+                                            {grangerResult.is_causal ? <CheckCircle size={48} /> : <Info size={48} />}
                                         </div>
 
                                         <h3 className="text-2xl font-bold text-white mb-2">

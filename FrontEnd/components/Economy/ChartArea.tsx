@@ -64,7 +64,38 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
     // Exception for CAGED
     const isCaged = indicator.code === 28763;
+
+    // FLUXOS FINANCEIROS - Acum12M em valor absoluto (USD milhões), não %
+    // Esses códigos são fluxos financeiros e devem exibir valor absoluto (sem %)
+    const CODIGOS_FLUXOS_ACUMULADOS = [
+        22701,  // Transações Correntes (já Acum12M)
+        22707,  // Balança de Bens - mensal
+        22708,  // Exportação de Bens (mensal)
+        22709,  // Importação de Bens (mensal)
+        22719,  // Balança de Serviços (já Acum12M)
+        22720,  // Exportação de Serviços (mensal)
+        22721,  // Importação de Serviços (mensal)
+        22800,  // Renda Primária (já Acum12M)
+        22838,  // Renda Secundária (já Acum12M)
+        22863,  // Conta Financeira (já Acum12M)
+        22865,  // Inv. Direto no Exterior (já Acum12M)
+        22885,  // IDP Líquido (já Acum12M)
+        22886,  // IDP Ingressos (já Acum12M)
+        22887,  // IDP Saídas (já Acum12M)
+        4144,   // Resultado Primário (R$ milhões)
+        99003,  // TC + IDP (Gap)
+    ];
+    const isFluxoFinanceiro = CODIGOS_FLUXOS_ACUMULADOS.includes(indicator.code);
+
+    // Sufixo para colunas de variação (MoM, YoY) - sempre %
     const getSuffix = () => isCaged ? '' : '%';
+
+    // Sufixo para coluna Acum12M - fluxos mostram valor absoluto, outros mostram %
+    const getAcumSuffix = () => {
+        if (isCaged) return '';
+        if (isFluxoFinanceiro) return '';  // Valor absoluto, não %
+        return '%';
+    };
 
     // --- RECESSION LOGIC ---
     const handleRecessionToggle = async () => {
@@ -523,7 +554,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                                                 {row.yoy ? `${row.yoy > 0 ? '+' : ''}${fmtVal(row.yoy)}${getSuffix()}` : '--'}
                                             </td>
                                             <td className="px-4 py-2 text-right text-zinc-500">
-                                                {row.acum_12m ? `${fmtVal(row.acum_12m)}${getSuffix()}` : '--'}
+                                                {row.acum_12m ? `${fmtVal(row.acum_12m)}${getAcumSuffix()}` : '--'}
                                             </td>
                                             <td className="px-4 py-2 text-right text-zinc-500">
                                                 {row.three_month_annualized ? `${fmtVal(row.three_month_annualized)}${getSuffix()}` : '--'}

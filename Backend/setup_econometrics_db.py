@@ -10,16 +10,16 @@ DB_URL = os.getenv("SUPABASE_DB_URL")
 
 def setup_database():
     if not DB_URL:
-        print("❌ erro: SUPABASE_DB_URL não encontrada no .env")
+        print(" erro: SUPABASE_DB_URL nao encontrada no .env")
         return
 
-    print("🔌 Conectando ao banco de dados...")
+    print(" Conectando ao banco de dados...")
     try:
         conn = psycopg2.connect(DB_URL)
         cur = conn.cursor()
 
         # Create econometric_studies table
-        print("🔨 Criando tabela 'econometric_studies'...")
+        print(" Criando tabela 'econometric_studies'...")
         create_table_query = """
         CREATE TABLE IF NOT EXISTS econometric_studies (
             id SERIAL PRIMARY KEY,
@@ -36,13 +36,13 @@ def setup_database():
         
         cur.execute(create_table_query)
         conn.commit()
-        print("✅ Tabela 'econometric_studies' criada/verificada com sucesso!")
+        print(" Tabela 'econometric_studies' criada/verificada com sucesso!")
 
         cur.close()
         conn.close()
 
     except Exception as e:
-        print(f"❌ Erro ao configurar banco de dados: {e}")
+        print(f" Erro ao configurar banco de dados: {e}")
 
 if __name__ == "__main__":
     setup_database()

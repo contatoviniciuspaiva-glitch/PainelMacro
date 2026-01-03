@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Zap, TrendingUp, TrendingDown, Minus, Globe, Flag, Coins, Box, Percent, ShieldAlert } from 'lucide-react';
+import { RefreshCw, Zap, TrendingUp, TrendingDown, Minus, Globe, Flag, Coins, Box, Percent, AlertTriangle } from 'lucide-react';
 import { getTestMarketSummary } from '../../services/testMarketApi';
 import { TestMarketSummary, TestTickerData } from '../../types';
 import { Sparkline } from './Sparkline';
@@ -27,7 +27,7 @@ interface MarketItemProps {
 }
 
 const MarketCard: React.FC<MarketItemProps> = ({ data, onSelect }) => (
-    <div 
+    <div
         onClick={() => onSelect({ ticker: data.ticker, name: data.name })}
         className={`
             bg-zinc-900 border rounded-lg p-4 cursor-pointer transition-all duration-200 
@@ -42,20 +42,20 @@ const MarketCard: React.FC<MarketItemProps> = ({ data, onSelect }) => (
             </div>
             <div className="text-right">
                 <span className={`text-xs font-bold flex items-center justify-end gap-1 ${getChangeColor(data.chg_pct)}`}>
-                    {data.chg_pct > 0 ? <TrendingUp size={12}/> : data.chg_pct < 0 ? <TrendingDown size={12}/> : <Minus size={12}/>}
+                    {data.chg_pct > 0 ? <TrendingUp size={12} /> : data.chg_pct < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}
                     {Math.abs(data.chg_pct).toFixed(2)}%
                 </span>
             </div>
         </div>
-        
+
         <div className="flex justify-between items-end">
             <span className="text-xl font-mono font-bold text-white tracking-tight">{data.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
             <div className="w-20 h-8 opacity-80">
-                <Sparkline 
-                    data={data.sparkline} 
-                    color={data.chg_pct >= 0 ? '#10b981' : '#f43f5e'} 
-                    width={80} 
-                    height={32} 
+                <Sparkline
+                    data={data.sparkline}
+                    color={data.chg_pct >= 0 ? '#10b981' : '#f43f5e'}
+                    width={80}
+                    height={32}
                 />
             </div>
         </div>
@@ -63,7 +63,7 @@ const MarketCard: React.FC<MarketItemProps> = ({ data, onSelect }) => (
 );
 
 const RateRow: React.FC<MarketItemProps> = ({ data, onSelect }) => (
-    <div 
+    <div
         onClick={() => onSelect({ ticker: data.ticker, name: data.name })}
         className="flex items-center justify-between p-3 border-b border-zinc-800 last:border-0 hover:bg-zinc-800/30 cursor-pointer transition-colors"
     >
@@ -128,7 +128,7 @@ export const TestMarketsView: React.FC = () => {
 
     return (
         <div className="p-6 max-w-[1600px] mx-auto space-y-8">
-            
+
             {/* CABEÇALHO */}
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-b border-zinc-800 pb-6">
                 <div>
@@ -136,25 +136,24 @@ export const TestMarketsView: React.FC = () => {
                         <Zap className="text-emerald-500 fill-emerald-500/20" /> Panorama de Mercado
                     </h1>
                     <div className="flex items-center gap-3 mt-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
-                            summary.sentiment === 'risk-on' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
-                            summary.sentiment === 'risk-off' ? 'bg-rose-500/10 text-rose-500 border-rose-500/20' :
-                            'bg-zinc-800 text-zinc-400 border-zinc-700'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${summary.sentiment === 'risk-on' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                                summary.sentiment === 'risk-off' ? 'bg-rose-500/10 text-rose-500 border-rose-500/20' :
+                                    'bg-zinc-800 text-zinc-400 border-zinc-700'
+                            }`}>
                             Sentimento: {summary.sentiment}
                         </span>
                         <span className="text-[10px] text-zinc-500 flex items-center gap-1">
-                            <RefreshCw size={10} className={loading ? "animate-spin" : ""} /> 
-                            {lastUpdated ? `Atualizado há ${Math.floor((Date.now() - lastUpdated.getTime())/1000)}s` : 'Atualizando...'}
+                            <RefreshCw size={10} className={loading ? "animate-spin" : ""} />
+                            {lastUpdated ? `Atualizado há ${Math.floor((Date.now() - lastUpdated.getTime()) / 1000)}s` : 'Atualizando...'}
                         </span>
                     </div>
                 </div>
-                
-                <button 
+
+                <button
                     onClick={() => setSelectedAsset({ ticker: '^VIX', name: 'Volatilidade VIX' })}
                     className="flex items-center gap-2 bg-rose-900/10 border border-rose-900/30 text-rose-400 px-4 py-2 rounded-lg text-xs font-bold uppercase hover:bg-rose-900/20 transition-colors"
                 >
-                    <ShieldAlert size={14} /> Monitorar Risco
+                    <AlertTriangle size={14} /> Monitorar Risco
                 </button>
             </div>
 
@@ -185,7 +184,7 @@ export const TestMarketsView: React.FC = () => {
             </section>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                
+
                 {/* SEÇÃO 3: MOEDAS */}
                 <section className="space-y-4">
                     <div className="flex items-center gap-2 text-zinc-400 border-b border-zinc-800 pb-2">
@@ -229,10 +228,10 @@ export const TestMarketsView: React.FC = () => {
 
             {/* MODAL DE DETALHES */}
             {selectedAsset && (
-                <AssetDetailModal 
-                    ticker={selectedAsset.ticker} 
-                    name={selectedAsset.name} 
-                    onClose={() => setSelectedAsset(null)} 
+                <AssetDetailModal
+                    ticker={selectedAsset.ticker}
+                    name={selectedAsset.name}
+                    onClose={() => setSelectedAsset(null)}
                 />
             )}
         </div>

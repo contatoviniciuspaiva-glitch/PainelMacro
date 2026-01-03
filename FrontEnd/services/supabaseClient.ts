@@ -1,3 +1,31 @@
+/**
+ * ==============================================================================
+ * SUPABASECLIENT.TS - CLIENTE DE CONEXÃO COM SUPABASE
+ * ==============================================================================
+ * 
+ * SÍNTESE:
+ * --------
+ * Configura e exporta o cliente Supabase para acesso ao banco de dados.
+ * Usa variáveis de ambiente com fallback para credenciais hardcoded.
+ * 
+ * CREDENCIAIS:
+ * ------------
+ * - VITE_SUPABASE_URL: URL do projeto Supabase
+ * - VITE_SUPABASE_KEY: Chave anônima (public) do Supabase
+ * 
+ * ⚠️ SEGURANÇA:
+ * A chave anon é segura para uso no frontend (apenas leitura via RLS).
+ * A service_role key NUNCA deve ser usada no frontend!
+ * 
+ * MANUTENÇÃO:
+ * -----------
+ * 1. MUDAR PROJETO: Atualizar PROJECT_URL e PROJECT_ANON_KEY
+ * 2. VARIÁVEIS ENV: Criar .env.local com VITE_SUPABASE_URL e VITE_SUPABASE_KEY
+ * 
+ * Autor: Equipe PainelMacro
+ * Última Atualização: 2026-01-02
+ * ==============================================================================
+ */
 
 import { createClient } from '@supabase/supabase-js';
 
@@ -18,7 +46,7 @@ const getEnv = (keyVite: string, keyReact: string, fallback: string): string => 
             // @ts-ignore
             value = import.meta.env[keyVite];
         }
-    } catch (e) {}
+    } catch (e) { }
 
     if (!value) {
         try {
@@ -27,7 +55,7 @@ const getEnv = (keyVite: string, keyReact: string, fallback: string): string => 
                 // @ts-ignore
                 value = process.env[keyReact];
             }
-        } catch (e) {}
+        } catch (e) { }
     }
 
     return value || fallback;

@@ -1,3 +1,54 @@
+"""
+================================================================================
+ETL_MASTER.PY - PIPELINE DE COLETA E PROCESSAMENTO DE DADOS DO BCB
+================================================================================
+
+SÍNTESE:
+--------
+Este arquivo é o coração do ETL (Extract, Transform, Load) do PainelMacro.
+Ele coleta dados do Banco Central do Brasil (SGS) e calcula métricas derivadas
+como variação mensal (MoM), acumulado 12 meses (YoY), e outras transformações.
+
+SÉRIES COLETADAS:
+-----------------
+ATIVIDADE:  IBC-Br (24364), Vendas Varejo (28473), Produção Industrial (28503)
+PIB:        PIB trimestral (22108-22115), Consumo, FBCF, Exportações
+INFLAÇÃO:   IPCA mensal (433), IPCA Acum 12M (13522), Núcleos (11427, 16122...)
+EMPREGO:    Desemprego (24369), CAGED (28763), Ocupados (24379)
+FISCAL:     Dívida/PIB (13762), Resultado Primário (4144, 5793)
+JUROS:      SELIC (432), Swap DI (25433), Spread (20783)
+CRÉDITO:    Concessões (20631), Inadimplência (21082, 21112)
+EXTERNO:    Dólar (1), Conta Corrente (22707), IDP (22872)
+
+FUNÇÕES PRINCIPAIS:
+------------------
+calcular_metricas_corretas(df, code, tipo)  → Aplica fórmulas corretas por tipo
+run_etl()                                   → Executa pipeline completo
+refresh_analytics_scatter_annual(conn)      → Atualiza tabela de scatter plot
+
+FÓRMULA CRÍTICA - INFLAÇÃO ACUMULADA:
+------------------------------------
+Para séries de inflação, o acumulado 12M usa PRODUTO COMPOSTO (não soma!):
+    fator = (df['value'] / 100) + 1
+    acum_12m = (fator.rolling(12).apply(np.prod) - 1) * 100
+
+MANUTENÇÃO:
+-----------
+1. NOVA SÉRIE BCB: Adicionar código à lista correspondente (CODIGOS_INFLACAO, etc.)
+2. NOVA MÉTRICA: Editar função calcular_metricas_corretas()
+3. EXECUTAR MANUALMENTE: python etl_master.py
+4. MODO SCHEDULER: python etl_master.py --schedule (roda às 3:30 AM)
+
+AGENDAMENTO:
+-----------
+- ETL automático às 5:00 AM (São Paulo) via scheduler em app.py
+- Pode ser executado manualmente a qualquer momento
+
+Autor: Equipe PainelMacro
+Última Atualização: 2026-01-02
+================================================================================
+"""
+
 import os
 import time
 import pandas as pd
@@ -6,6 +57,22 @@ import psycopg2
 from bcb import sgs
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
+
+# Contrato Matemático (Classificação ABC de Indicadores)
+try:
+    from contrato_matematico import (
+        GRUPO_A_FLUXOS, 
+        GRUPO_B_TAXAS, 
+        GRUPO_C_ESTOQUES,
+        method_acum_prod,
+        method_acum_sum,
+        validar_grupo_indicador,
+        GrupoIndicador
+    )
+    CONTRATO_DISPONIVEL = True
+except ImportError:
+    CONTRATO_DISPONIVEL = False
+    print("⚠️ contrato_matematico.py não encontrado - usando lógica legada")
 
 # Carrega variáveis de ambiente
 load_dotenv()
@@ -70,11 +137,53 @@ CODIGO_SELIC_ANUALIZADA = 4189
 CODIGOS_CREDITO_JUROS = [432, 1178] # Meta Selic, Selic Real
 
 # --- SETOR EXTERNO ---
-CODIGOS_EXTERNO_ORIGINAL = [22708, 22709, 22720, 22721]
-CODIGOS_EXTERNO_SOMA12M = [22701, 22800, 22838, 22863, 22865, 22885, 22886, 22887]
-CODIGOS_EXTERNO_YOY12M = [22707, 22719]
-CODIGOS_EXTERNO_RATIO = [23079, 23080]
-CODIGO_RESERVAS = 3546
+# GRUPO A - FLUXOS FINANCEIROS (MoM + YoY + Acum12M = SOMA NOMINAL)
+# Esses indicadores devem ter: MoM, YoY, e Acum12M calculado como SOMA dos últimos 12 meses
+CODIGOS_FLUXOS_FINANCEIROS = [
+    # Transações Correntes e Subcomponentes
+    22707,  # Transações Correntes (USD milhões) - mensal
+    22708,  # Balança de Bens - Saldo (USD milhões)
+    22709,  # Balança de Serviços - Saldo (USD milhões)
+    22710,  # Renda Primária (USD milhões)
+    22711,  # Renda Secundária (USD milhões)
+    
+    # Conta Financeira
+    22856,  # Conta Financeira (USD milhões)
+    
+    # IDP - Investimento Direto no País
+    22872,  # IDP Líquido (USD milhões)
+    22873,  # IDP Ingressos (USD milhões)
+    22874,  # IDP Saídas (USD milhões)
+    
+    # Investimento Direto no Exterior
+    22885,  # Investimento Direto no Exterior (USD milhões)
+    
+    # Resultado Primário (R$ milhões) - já tratado separadamente como CODIGO_RES_PRIMARIO_BRL
+]
+
+# Códigos que já vem como Acum12M do BCB (não precisam calcular soma)
+# O valor já é o acumulado 12M - apenas calcular YoY sobre ele
+CODIGOS_EXTERNO_JA_ACUMULADOS = [
+    22701,  # Transações Correntes (já Acum12M)
+    22719,  # Balança de Serviços - Saldo (já Acum12M)
+    22800,  # Renda Primária (já Acum12M)
+    22838,  # Renda Secundária (já Acum12M)
+    22863,  # Conta Financeira (já Acum12M)
+    22865,  # Inv. Direto no Exterior (já Acum12M)
+    22885,  # IDP Líquido (já Acum12M)
+    22886,  # IDP Ingressos (já Acum12M)
+    22887,  # IDP Saídas (já Acum12M)
+]
+
+# GRUPO C - ESTOQUES/RATIOS (MoM + YoY, SEM Acum12M)
+CODIGOS_ESTOQUES_EXTERNO = [
+    22720,  # Exportações de Bens (USD milhões) - valor mensal
+    22721,  # Importações de Bens (USD milhões) - valor mensal
+    23079,  # Transações Correntes / PIB (%)
+    23080,  # Resultado Primário / PIB (%)
+]
+
+CODIGO_RESERVAS = 3546  # Reservas Internacionais (apenas YoY)
 CODIGO_TC_IDP_SINTETICO = 99003
 CODIGO_DIFERENCIAL_FGV = 43999  # Novo Código Sintético
 
@@ -108,10 +217,11 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['mom'] = df['value'].pct_change(1) * 100
         df['yoy'] = df['value'].pct_change(janela_yoy) * 100
         
-        if series_code != CODIGO_DIFERENCIAL_FGV:
-             soma = df['value'].rolling(janela_yoy).sum()
-             df['acum_12m'] = soma.pct_change(janela_yoy) * 100
-        else:
+        # ÍNDICES NÃO TÊM ACUM12M - não faz sentido acumular um nível/estoque
+        df['acum_12m'] = None
+        
+        # Exceção: Diferencial FGV usa média móvel para suavização
+        if series_code == CODIGO_DIFERENCIAL_FGV:
              df['acum_12m'] = df['value'].rolling(12).mean()
 
     # -------------------------------------------------------------------------
@@ -149,18 +259,27 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['mom'] = df['value']; df['yoy'] = None
 
     elif series_code in CODIGOS_GRUPOS_IPCA:
-        df['mom'] = df['value']; df['yoy'] = None; df['acum_12m'] = None
+        # GRUPOS IPCA: variação mensal % → acum12m usa PRODUTO COMPOSTO
+        df['mom'] = df['value']
+        df['fator'] = (df['value'] / 100) + 1
+        df['acum_12m'] = (df['fator'].rolling(12, min_periods=12).apply(np.prod, raw=True) - 1) * 100
+        df['yoy'] = df['acum_12m']  # Para taxas, YoY = Acum12M
+        df.drop(columns=['fator'], inplace=True)
 
     # -------------------------------------------------------------------------
     # C. MERCADO DE TRABALHO
     # -------------------------------------------------------------------------
     elif series_code == CODIGO_DESEMPREGO:
-        df['mom'] = df['value'].pct_change(1)
-        df['yoy'] = df['value'].pct_change(12)
-        df['acum_12m'] = df['value'].rolling(12).mean()
+        # DESEMPREGO: Estoque/Ratio → SEM acum12m (GRUPO C)
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None  # PROIBIDO para estoques/ratios!
 
     elif series_code == CODIGO_OCUPADOS:
-        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+        # PESSOAS OCUPADAS: Estoque/Nível → MoM + YoY (SEM Acum12M)
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None  # PROIBIDO para estoques!
 
     elif series_code == CODIGO_CAGED:
         df['mom'] = df['value'].diff(1) / 1000
@@ -182,11 +301,16 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['acum_12m'] = None
 
     elif series_code in CODIGOS_DIVIDA_PIB:
-        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+        # DÍVIDA/PIB: Ratio → MoM + YoY (SEM Acum12M)
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None  # PROIBIDO para ratios!
 
     elif series_code == CODIGO_RES_PRIMARIO_BRL:
-        df['mom'] = None; df['yoy'] = None
-        df['acum_12m'] = df['value'].rolling(12).sum()
+        # RESULTADO PRIMÁRIO (R$): Fluxo Financeiro → MoM + YoY + Acum12M (SOMA)
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = df['value'].rolling(window=12, min_periods=12).sum()
 
     elif series_code == CODIGO_RES_PRIMARIO_PIB:
         df['value'] = df['value'] * -1
@@ -209,25 +333,37 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
     # -------------------------------------------------------------------------
     # F. SETOR EXTERNO
     # -------------------------------------------------------------------------
-    elif series_code in CODIGOS_EXTERNO_ORIGINAL:
-        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
-
-    elif series_code in CODIGOS_EXTERNO_SOMA12M:
-        df['mom'] = None; df['yoy'] = None
-        df['acum_12m'] = df['value'].rolling(12).sum()
-
-    elif series_code in CODIGOS_EXTERNO_YOY12M:
-        df['acum_12m'] = df['value'].rolling(12).sum()
-        df['mom'] = None
-        df['yoy'] = df['acum_12m'].pct_change(12)
-
-    elif series_code in CODIGOS_EXTERNO_RATIO:
-        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
-
+    
+    # GRUPO A: FLUXOS FINANCEIROS - MoM + YoY + Acum12M (SOMA NOMINAL)
+    elif series_code in CODIGOS_FLUXOS_FINANCEIROS:
+        # MoM: variação % do fluxo mensal
+        df['mom'] = df['value'].pct_change(1) * 100
+        # YoY: variação % comparando mesmo mês ano anterior
+        df['yoy'] = df['value'].pct_change(12) * 100
+        # Acum12M: SOMA NOMINAL dos últimos 12 meses (em R$ ou USD)
+        df['acum_12m'] = df['value'].rolling(window=12, min_periods=12).sum()
+    
+    # Séries que já vem acumuladas do BCB - MoM + YoY sobre o acumulado
+    elif series_code in CODIGOS_EXTERNO_JA_ACUMULADOS:
+        # MoM: variação % do acumulado mês a mês
+        df['mom'] = df['value'].pct_change(1) * 100
+        # YoY: variação % comparando mesmo mês ano anterior
+        df['yoy'] = df['value'].pct_change(12) * 100
+        # Acum12M: já é o valor (série já vem acumulada)
+        df['acum_12m'] = df['value']
+    
+    # GRUPO C: ESTOQUES/RATIOS - MoM + YoY (SEM Acum12M)
+    elif series_code in CODIGOS_ESTOQUES_EXTERNO:
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None  # PROIBIDO para estoques!
+    
+    # RESERVAS INTERNACIONAIS - APENAS YoY (sem MoM, sem Acum12M)
     elif series_code == CODIGO_RESERVAS:
-        df['mom'] = df['value'].pct_change(1)
-        df['gap_hist'] = df['value'].diff(1)
-        df['yoy'] = None; df['acum_12m'] = None
+        df['mom'] = None  # Não calcular MoM para reservas
+        df['yoy'] = df['value'].pct_change(12) * 100  # Apenas YoY permitido
+        df['gap_hist'] = df['value'].diff(1)  # Variação absoluta para referência
+        df['acum_12m'] = None  # Não acumular estoque
 
     # -------------------------------------------------------------------------
     # G. CÂMBIO (DÓLAR)
@@ -791,4 +927,3 @@ if __name__ == "__main__":
         run_scheduler()
     else:
         run_etl()
-

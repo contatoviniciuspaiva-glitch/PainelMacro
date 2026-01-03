@@ -1,3 +1,45 @@
+/**
+ * ==============================================================================
+ * API.TS - CLIENTE API PRINCIPAL DO FRONTEND
+ * ==============================================================================
+ * 
+ * SÍNTESE:
+ * --------
+ * Módulo que centraliza todas as chamadas à API do backend e ao Supabase.
+ * Fornece funções async para obter dados de mercado, economia e calendário.
+ * 
+ * ENDPOINTS BACKEND (BACKEND_BASE_URL):
+ * ------------------------------------
+ * /painel          → getMarketSummary()      → Resumo do mercado
+ * /api/radar-fed   → getFedRadar()           → Dados do Federal Reserve
+ * /api/news        → getNews()               → Notícias agregadas
+ * /api/calendar    → getCalendarEvents()     → Calendário econômico
+ * /api/indicadores → getEconomicIndicators() → Indicadores econômicos
+ * 
+ * FUNÇÕES SUPABASE:
+ * -----------------
+ * fetchAllIndicatorsMetadata() → Lista de indicadores disponíveis
+ * fetchIndicatorData(code)     → Dados históricos de um indicador
+ * fetchRecessions()            → Períodos de recessão (para gráficos)
+ * fetchScatterData()           → Dados para gráfico de dispersão
+ * fetchScatterAnnualData()     → Dados anuais pré-computados
+ * 
+ * MAPPERS (Transformação de dados):
+ * ---------------------------------
+ * mapSupabaseViewData() → Converte dados do Supabase para formato interno
+ * mapApiMetadata()      → Converte metadata da API para MacroIndicator[]
+ * mapApiData()          → Converte dados da API para formato padronizado
+ * 
+ * MANUTENÇÃO:
+ * -----------
+ * 1. NOVO ENDPOINT: Criar função async com fetch() e exportar
+ * 2. MUDAR URL BASE: Editar BACKEND_BASE_URL ou variável VITE_API_BASE_URL
+ * 3. NOVO MAPPER: Adicionar função de conversão se formato de dados mudar
+ * 
+ * Autor: Equipe PainelMacro
+ * Última Atualização: 2026-01-02
+ * ==============================================================================
+ */
 
 import { CalendarEvent, NewsItem, FedData, MarketSummary, InterestRateMonitor, MarketOverview, Product, Asset, MarketMood, MarketTicker, DynamicPanelResponse, MorningCallData, EconomicIndicator, EconomicData } from '../types';
 import { MacroIndicator, MENU_STRUCTURE } from '../config/indicators';

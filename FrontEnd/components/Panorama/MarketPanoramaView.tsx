@@ -3,10 +3,10 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { getMarketSummary, getNews, getCalendarEvents } from '../../services/api';
 import { MarketSummary, Asset, NewsItem, CalendarEvent } from '../../types';
-import { 
-  RefreshCw, Activity, LineChart, Flag, Globe, Layers, Zap, 
-  Newspaper, Calendar, ShieldAlert, Cpu, BarChart3, TrendingUp, TrendingDown,
-  ExternalLink, Languages, Filter, ArrowUpRight, ArrowDownRight, Minus, X
+import {
+    RefreshCw, Activity, LineChart, Flag, Globe, Layers, Zap,
+    Newspaper, Calendar, AlertTriangle, Cpu, BarChart3, TrendingUp, TrendingDown,
+    ExternalLink, Languages, Filter, ArrowUpRight, ArrowDownRight, Minus, X
 } from 'lucide-react';
 import { GoogleGenAI } from "@google/genai";
 
@@ -88,7 +88,7 @@ const TerminalRow: React.FC<{ label: string; asset?: Asset | null; isYield?: boo
     const isNeg = asset.chg_pct < 0;
     const colorClass = isPos ? 'text-emerald-500' : isNeg ? 'text-rose-500' : 'text-zinc-500';
     const barClass = isPos ? 'bg-emerald-500' : isNeg ? 'bg-rose-500' : 'bg-zinc-600';
-    
+
     return (
         <div className="flex justify-between items-center py-1.5 border-b border-zinc-800/30 last:border-0 hover:bg-white/5 transition-colors group">
             <div className="flex items-center gap-2">
@@ -99,8 +99,8 @@ const TerminalRow: React.FC<{ label: string; asset?: Asset | null; isYield?: boo
             </div>
             <div className="flex items-center gap-3">
                 <span className="text-[10px] font-mono font-medium text-zinc-400 group-hover:text-zinc-200">
-                    {isYield 
-                        ? `${asset.price.toFixed(2)}%` 
+                    {isYield
+                        ? `${asset.price.toFixed(2)}%`
                         : asset.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 <span className={`text-[10px] font-mono font-bold w-12 text-right ${colorClass}`}>
@@ -117,7 +117,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
     const [calendar, setCalendar] = useState<CalendarEvent[]>([]);
     const [loading, setLoading] = useState(true);
     const [translating, setTranslating] = useState(false);
-    
+
     // Estados do Filtro
     const [activeFilter, setActiveFilter] = useState('Todos');
     const [showFilters, setShowFilters] = useState(false);
@@ -162,17 +162,17 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
             const items = news.slice(0, 15);
             const prompt = `Translate to BR-PT (ONLY JSON ARRAY): ${JSON.stringify(items.map(n => n.headline))}`;
             const res = await ai.models.generateContent({ model: 'gemini-3-flash-preview', contents: prompt });
-            
+
             // Safeguard: Ensure text exists and convert to string
             let text = '';
             if (res && res.text) {
                 text = String(res.text);
             }
-            
+
             // STRICT CHECK: match only if string
             const validText = (text && typeof text === 'string') ? text : '';
             const json = validText.match(/\[.*\]/s);
-            
+
             if (json) {
                 const trans = JSON.parse(json[0]);
                 setNews(news.map((n, i) => i < 15 ? { ...n, headline: trans[i] || n.headline } : n));
@@ -183,9 +183,9 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
     const getAsset = (ticker: string) => {
         if (!data) return null;
         const all = Object.values(data.blocks).flat() as Asset[];
-        return all.find(a => a.ticker.toUpperCase() === ticker.toUpperCase()) || 
-               all.find(a => a.ticker.includes(ticker)) || 
-               null;
+        return all.find(a => a.ticker.toUpperCase() === ticker.toUpperCase()) ||
+            all.find(a => a.ticker.includes(ticker)) ||
+            null;
     };
 
     const getAssetData = (ticker: string, label: string) => {
@@ -306,13 +306,13 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
     return (
         <div className="bg-[#09090b] text-zinc-300 font-sans min-h-screen p-4 pb-20 select-none">
-            
+
             {/* --- TOP INDEX BAR --- */}
             <div className="flex items-center bg-[#0c0c0e] border border-zinc-800 rounded-lg mb-8 h-16 shadow-2xl relative overflow-hidden">
                 <div className="flex-1 flex items-center divide-x divide-zinc-800/50 overflow-x-auto custom-scrollbar">
                     {block.topBar.map(a => <HeadlineCard key={a.ticker} asset={a} />)}
                 </div>
-                
+
                 {/* --- HUMOR & RISK BOX (DIREITA) --- */}
                 <div className="flex items-center gap-6 px-6 border-l border-zinc-800 shrink-0 bg-zinc-950/40 h-full">
                     <div className="flex flex-col justify-center text-center">
@@ -347,11 +347,11 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
             {/* --- GRID PRINCIPAL --- */}
             <div className="grid grid-cols-12 gap-6">
-                
+
                 {/* COLUNA 1: USA & NEWS */}
                 <div className="col-span-12 lg:col-span-3 space-y-6">
                     <div>
-                        <SectionHeader number="03" title="US Treasuries & Futuros" icon={<Activity size={12}/>} />
+                        <SectionHeader number="03" title="US Treasuries & Futuros" icon={<Activity size={12} />} />
                         <div className="bg-[#0c0c0e] border border-zinc-800 rounded-lg p-3 space-y-4 shadow-xl">
                             <div>
                                 <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest block mb-3 border-l-2 border-emerald-500 pl-2">Yields (Bonds)</span>
@@ -370,7 +370,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
                     {/* Fatores de Estilo */}
                     <div>
-                        <SectionHeader number="10" title="ETFs: Fluxo do Capital" icon={<Cpu size={12}/>} />
+                        <SectionHeader number="10" title="ETFs: Fluxo do Capital" icon={<Cpu size={12} />} />
                         <div className="bg-[#0c0c0e] border border-zinc-800 rounded-lg p-4 shadow-xl space-y-6">
                             <div>
                                 <span className="text-[9px] font-black text-zinc-500 uppercase tracking-wider block mb-3 border-l-2 border-emerald-500 pl-2">
@@ -397,7 +397,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
                     {/* CARD 12: RADAR DE NOTÍCIAS (Movido para cá) */}
                     <div>
-                        <SectionHeader number="12" title="Radar de Notícias" icon={<Newspaper size={12}/>} />
+                        <SectionHeader number="12" title="Radar de Notícias" icon={<Newspaper size={12} />} />
                         <div className="bg-[#0c0c0e] border border-zinc-800 rounded-lg overflow-hidden flex flex-col h-[400px] shadow-xl">
                             <div className="p-2.5 border-b border-zinc-800 flex flex-col gap-2 bg-zinc-900/40">
                                 <div className="flex items-center justify-between w-full">
@@ -406,15 +406,15 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                                     </span>
                                     <div className="flex gap-2">
                                         <button onClick={handleTranslate} className={`p-1 ${translating ? 'text-emerald-500 animate-spin' : 'text-zinc-500'}`}><Languages size={14} /></button>
-                                        <button 
-                                            onClick={() => setShowFilters(!showFilters)} 
+                                        <button
+                                            onClick={() => setShowFilters(!showFilters)}
                                             className={`p-1 transition-colors ${showFilters ? 'text-emerald-500' : 'text-zinc-500'}`}
                                         >
                                             <Filter size={14} />
                                         </button>
                                     </div>
                                 </div>
-                                
+
                                 {/* BARRA DE FILTROS DINÂMICA */}
                                 {showFilters && (
                                     <div className="flex gap-2 overflow-x-auto custom-scrollbar pb-1 animate-in slide-in-from-top-1">
@@ -422,11 +422,10 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                                             <button
                                                 key={cat}
                                                 onClick={() => setActiveFilter(cat)}
-                                                className={`px-2 py-1 rounded text-[8px] font-bold uppercase tracking-wider border transition-colors whitespace-nowrap ${
-                                                    activeFilter === cat 
-                                                    ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30' 
-                                                    : 'bg-zinc-800 text-zinc-500 border-zinc-700 hover:text-zinc-300'
-                                                }`}
+                                                className={`px-2 py-1 rounded text-[8px] font-bold uppercase tracking-wider border transition-colors whitespace-nowrap ${activeFilter === cat
+                                                        ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30'
+                                                        : 'bg-zinc-800 text-zinc-500 border-zinc-700 hover:text-zinc-300'
+                                                    }`}
                                             >
                                                 {cat}
                                             </button>
@@ -434,16 +433,16 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                                     </div>
                                 )}
                             </div>
-                            
+
                             <div className="flex-1 overflow-y-auto p-4 space-y-6 custom-scrollbar">
                                 {news.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center h-full text-zinc-500 opacity-50">
-                                        <Newspaper size={20} className="mb-2"/>
+                                        <Newspaper size={20} className="mb-2" />
                                         <span className="text-[9px]">Carregando manchetes...</span>
                                     </div>
                                 ) : filteredNews.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center h-full text-zinc-500 opacity-50">
-                                        <Filter size={20} className="mb-2"/>
+                                        <Filter size={20} className="mb-2" />
                                         <span className="text-[9px]">Nenhuma notícia nesta categoria.</span>
                                     </div>
                                 ) : (
@@ -472,7 +471,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                 {/* COLUNA 2: CENTRAL (SETORIAL & BRASIL) */}
                 <div className="col-span-12 lg:col-span-6 space-y-6">
                     <div>
-                        <SectionHeader number="05" title="Mapa Setorial S&P 500" icon={<Layers size={12}/>} />
+                        <SectionHeader number="05" title="Mapa Setorial S&P 500" icon={<Layers size={12} />} />
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                             {block.sectors.map(a => <SectorBox key={a.ticker} asset={a} />)}
                         </div>
@@ -480,24 +479,24 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
                     {/* CARD 06: ATUALIZADO PARA TERMINAL EMERGENTES & COMMODITIES */}
                     <div>
-                        <SectionHeader number="06" title="EMERGENTES E COMMODITIES" icon={<Flag size={12}/>} />
-                        
+                        <SectionHeader number="06" title="EMERGENTES E COMMODITIES" icon={<Flag size={12} />} />
+
                         <div className="bg-[#09090b] border border-zinc-800 rounded-lg p-6 shadow-2xl relative overflow-hidden">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-2">
-                                
+
                                 {/* LADO ESQUERDO: FOREX & COMMODITIES (INVERTIDO) */}
                                 <div>
                                     <h4 className="text-[11px] font-black text-emerald-500/90 uppercase tracking-[0.2em] mb-4">
                                         FOREX & COMMODITIES
                                     </h4>
-                                    
+
                                     <div className="space-y-2">
                                         <div>
                                             <span className="text-[9px] font-black text-zinc-500 uppercase tracking-wider block mb-2 border-l-2 border-emerald-500 pl-2">
                                                 MOEDAS EMERGENTES
                                             </span>
                                             <div className="flex flex-col">
-                                                 {emergingFx.map((item, idx) => (
+                                                {emergingFx.map((item, idx) => (
                                                     <TerminalRow key={idx} label={item.label} asset={item.asset} />
                                                 ))}
                                             </div>
@@ -521,7 +520,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                                     <h4 className="text-[11px] font-black text-emerald-500/90 uppercase tracking-[0.2em] mb-4">
                                         BRASIL
                                     </h4>
-                                    
+
                                     <div className="space-y-2">
                                         <div>
                                             <span className="text-[9px] font-black text-zinc-500 uppercase tracking-wider block mb-2 border-l-2 border-emerald-500 pl-2">
@@ -555,7 +554,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                 {/* COLUNA 3: DIREITA (GLOBAL & FX) */}
                 <div className="col-span-12 lg:col-span-3 space-y-6">
                     <div>
-                        <SectionHeader number="09" title="COMPOSIÇÃO DXY" icon={<Zap size={12}/>} />
+                        <SectionHeader number="09" title="COMPOSIÇÃO DXY" icon={<Zap size={12} />} />
                         <div className="bg-[#0c0c0e] border border-zinc-800 rounded-lg p-4 shadow-xl">
                             <span className="text-[9px] font-black text-emerald-500 uppercase block mb-3 border-l-2 border-emerald-500 pl-2">Principais Pares (FX)</span>
                             <div className="flex flex-col">
@@ -568,7 +567,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
                     {/* MERCADO EUROPEU & ASIÁTICO (CARD 08) */}
                     <div>
-                        <SectionHeader number="08" title="Europa & Ásia" icon={<Globe size={12}/>} />
+                        <SectionHeader number="08" title="Europa & Ásia" icon={<Globe size={12} />} />
                         <div className="bg-[#0c0c0e] border border-zinc-800 rounded-lg p-3 shadow-xl">
                             {/* Bloco Europa */}
                             <div>
@@ -598,7 +597,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
                     {/* CARD 11: CRIPTOATIVOS */}
                     <div>
-                        <SectionHeader number="11" title="Criptoativos" icon={<Zap size={12}/>} />
+                        <SectionHeader number="11" title="Criptoativos" icon={<Zap size={12} />} />
                         <div className="bg-[#0c0c0e] border border-zinc-800 rounded-lg p-4 shadow-xl">
                             <span className="text-[9px] font-black text-emerald-500 uppercase block mb-3 border-l-2 border-emerald-500 pl-2">Top 5 Market Cap</span>
                             <div className="flex flex-col">

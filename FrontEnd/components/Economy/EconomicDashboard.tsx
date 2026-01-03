@@ -12,7 +12,7 @@ import { Zap, Wallet } from 'lucide-react';
 
 interface DashboardProps {
     onSelectIndicator: (indicator: Partial<MacroIndicator>) => void;
-    onNavigate: (view: 'projection' | 'terminal' | 'alphahunter' | 'portfolio') => void;
+    onNavigate: (view: 'projection' | 'terminal' | 'portfolio') => void;
 }
 
 // Estrutura de dados
@@ -397,7 +397,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                         <PenTool className="text-purple-500" size={18} />
                         <h3 className="text-sm font-bold text-zinc-200 uppercase tracking-widest">Ferramentas Avançadas</h3>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
                         {/* Botão Terminal PRO */}
                         <div
@@ -427,19 +427,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                             <p className="text-zinc-500 text-xs">Estime cenários futuros com modelos econométricos.</p>
                         </div>
 
-                        {/* Botão Alpha Hunter */}
-                        <div
-                            onClick={() => onNavigate('alphahunter')}
-                            className="bg-[#0f0f11] border border-zinc-800 hover:border-amber-500 p-6 rounded-lg cursor-pointer group transition-all flex flex-col"
-                        >
-                            <div className="flex items-center gap-4 mb-3">
-                                <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg text-amber-500 group-hover:bg-amber-500 group-hover:text-white transition-colors">
-                                    <Zap size={24} />
-                                </div>
-                                <h4 className="text-white font-bold text-lg">Alpha Hunter</h4>
-                            </div>
-                            <p className="text-zinc-500 text-xs">Encontre correlações entre seu CSV e dados macro.</p>
-                        </div>
+
 
                         {/* Botão Efeito no Bolso */}
                         <div

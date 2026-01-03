@@ -17,7 +17,7 @@ import { AssetSearchModal } from './AssetSearchModal';
 // TYPES & CONSTANTS
 // ============================================================================
 
-interface ActiveIndicator {
+export interface ActiveIndicator {
     code: number;
     label: string;
     color: string;

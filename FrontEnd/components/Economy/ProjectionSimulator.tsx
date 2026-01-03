@@ -4,6 +4,8 @@ import ReactECharts from 'echarts-for-react';
 import { fetchIndicatorData, fetchAllIndicatorsMetadata } from '../../services/api';
 import { MacroIndicator } from '../../config/indicators';
 import { Calculator, Play, RotateCcw, Search, ChevronDown, ArrowRight } from 'lucide-react';
+import { DataViewSelector } from './DataViewSelector';
+import { useDataTransformer, DataViewMode, getDefaultViewMode } from '../../hooks/useDataTransformer';
 
 export const ProjectionSimulator: React.FC = () => {
     const chartRef = useRef<ReactECharts>(null);
@@ -19,6 +21,9 @@ export const ProjectionSimulator: React.FC = () => {
     const [monthsToProject, setMonthsToProject] = useState(12);
     const [monthlyGrowth, setMonthlyGrowth] = useState(0.5); // %
     const [projectedData, setProjectedData] = useState<any[]>([]);
+
+    // Data View Mode
+    const [viewMode, setViewMode] = useState<DataViewMode>('original');
 
     useEffect(() => {
         const load = async () => {
@@ -78,15 +83,41 @@ export const ProjectionSimulator: React.FC = () => {
         setProjectedData([]);
     };
 
+    // Apply data transformation based on viewMode
+    const historyFormatted = useMemo(() =>
+        baseData.map(d => ({ date: d.time, value: d.value })),
+        [baseData]
+    );
+    const forecastFormatted = useMemo(() =>
+        projectedData.map(d => ({ date: d.time, value: d.value })),
+        [projectedData]
+    );
+    const { transformedData, yAxisFormatter } = useDataTransformer(
+        historyFormatted,
+        forecastFormatted,
+        viewMode
+    );
+
+    // Split transformed data back into history and forecast
+    const transformedHistory = useMemo(() => {
+        const historyDates = new Set(baseData.map(d => d.time));
+        return transformedData.filter(d => historyDates.has(d.date));
+    }, [transformedData, baseData]);
+
+    const transformedForecast = useMemo(() => {
+        const historyDates = new Set(baseData.map(d => d.time));
+        return transformedData.filter(d => !historyDates.has(d.date));
+    }, [transformedData, baseData]);
+
     // ECharts Options
     const chartOptions = useMemo(() => {
-        if (baseData.length === 0) return {};
+        if (transformedHistory.length === 0) return {};
 
         const series: any[] = [
             {
                 name: 'Histórico',
-                type: 'line',
-                data: baseData.map(d => [d.time, d.value]),
+                type: viewMode === 'mom' ? 'bar' : 'line',
+                data: transformedHistory.map(d => [d.date, d.value]),
                 lineStyle: { color: '#10b981', width: 2 },
                 itemStyle: { color: '#10b981' },
                 showSymbol: false
@@ -94,11 +125,11 @@ export const ProjectionSimulator: React.FC = () => {
         ];
 
         // Add projection series if exists
-        if (projectedData.length > 0) {
+        if (transformedForecast.length > 0) {
             series.push({
                 name: 'Projeção',
-                type: 'line',
-                data: projectedData.map(d => [d.time, d.value]),
+                type: viewMode === 'mom' ? 'bar' : 'line',
+                data: transformedForecast.map(d => [d.date, d.value]),
                 lineStyle: {
                     color: '#f59e0b',
                     width: 2,
@@ -140,7 +171,7 @@ export const ProjectionSimulator: React.FC = () => {
                 }
             },
             legend: {
-                show: projectedData.length > 0,
+                show: transformedForecast.length > 0,
                 top: 10,
                 right: 10,
                 textStyle: { color: '#71717a', fontSize: 10 },
@@ -176,7 +207,7 @@ export const ProjectionSimulator: React.FC = () => {
                     color: '#71717a',
                     fontSize: 10,
                     fontFamily: 'Inter',
-                    formatter: (value: number) => value.toFixed(2)
+                    formatter: yAxisFormatter
                 },
                 splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } }
             },
@@ -202,7 +233,7 @@ export const ProjectionSimulator: React.FC = () => {
             ],
             series
         };
-    }, [baseData, projectedData]);
+    }, [transformedHistory, transformedForecast, viewMode, yAxisFormatter]);
 
     return (
         <div className="flex h-full gap-4 bg-[#09090b] p-4 text-zinc-200">
@@ -307,14 +338,17 @@ export const ProjectionSimulator: React.FC = () => {
                     <h2 className="text-lg font-bold text-white flex items-center gap-2">
                         {selectedIndicator?.label || 'Simulador'} <span className="text-xs font-normal text-zinc-500 px-2 py-0.5 bg-zinc-900 rounded border border-zinc-800">Projeção Linear</span>
                     </h2>
-                    {projectedData.length > 0 && (
-                        <button onClick={handleClear} className="text-xs text-zinc-500 hover:text-white flex items-center gap-1">
-                            <RotateCcw size={12} /> Limpar
-                        </button>
-                    )}
+                    <div className="flex items-center gap-3">
+                        <DataViewSelector value={viewMode} onChange={setViewMode} />
+                        {projectedData.length > 0 && (
+                            <button onClick={handleClear} className="text-xs text-zinc-500 hover:text-white flex items-center gap-1">
+                                <RotateCcw size={12} /> Limpar
+                            </button>
+                        )}
+                    </div>
                 </div>
                 <div className="flex-1 bg-[#09090b] border border-zinc-800 rounded-lg relative overflow-hidden">
-                    {baseData.length > 0 && (
+                    {transformedHistory.length > 0 && (
                         <ReactECharts
                             ref={chartRef}
                             option={chartOptions}

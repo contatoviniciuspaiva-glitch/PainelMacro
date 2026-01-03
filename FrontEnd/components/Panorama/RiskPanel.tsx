@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Asset } from '../../types';
-import { ShieldAlert } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 
 interface RiskPanelProps {
     assets: Asset[];
@@ -24,7 +24,7 @@ export const RiskPanel: React.FC<RiskPanelProps> = ({ assets }) => {
         return { label: 'ATENTO', color: 'text-amber-500' };
     };
 
-    const RiskRow = ({ label, value, level }: { label: string, value: string, level?: {label: string, color: string} }) => (
+    const RiskRow = ({ label, value, level }: { label: string, value: string, level?: { label: string, color: string } }) => (
         <div className="flex items-center justify-between p-2 border-b border-zinc-800/50 last:border-0">
             <span className="text-[10px] font-bold text-zinc-400 uppercase">{label}</span>
             <div className="text-right">
@@ -37,19 +37,19 @@ export const RiskPanel: React.FC<RiskPanelProps> = ({ assets }) => {
     return (
         <div className="bg-[#09090b] border border-zinc-800 rounded-lg p-3 h-full flex flex-col">
             <div className="flex items-center gap-2 mb-3 border-b border-zinc-800 pb-2 grid-drag-handle cursor-grab active:cursor-grabbing">
-                <ShieldAlert size={14} className="text-rose-500" />
+                <AlertTriangle size={14} className="text-rose-500" />
                 <h3 className="text-[10px] font-bold text-zinc-300 uppercase tracking-widest select-none">Painel de Risco</h3>
             </div>
 
             <div className="flex-1 flex flex-col justify-center gap-1">
-                <RiskRow 
-                    label="Volatilidade (VIX)" 
-                    value={vix?.price.toFixed(2) || '--'} 
+                <RiskRow
+                    label="Volatilidade (VIX)"
+                    value={vix?.price.toFixed(2) || '--'}
                     level={vix ? getRiskLevel(vix.price, 'vix') : undefined}
                 />
-                <RiskRow 
-                    label="Risco Bonds (MOVE)" 
-                    value={move?.price.toFixed(2) || '--'} 
+                <RiskRow
+                    label="Risco Bonds (MOVE)"
+                    value={move?.price.toFixed(2) || '--'}
                     level={move ? getRiskLevel(move.price, 'move') : undefined}
                 />
             </div>

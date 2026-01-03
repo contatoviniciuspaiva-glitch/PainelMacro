@@ -14,6 +14,7 @@ import {
     Tooltip, Legend, ResponsiveContainer, ReferenceLine, Bar, Cell,
     AreaChart
 } from 'recharts';
+import { DataViewMode } from '../../hooks/useDataTransformer';
 
 // --- API CONFIG ---
 const API_BASE = 'http://localhost:10000';
@@ -67,11 +68,11 @@ interface ValidationResult {
 }
 
 // --- API Fetchers ---
-const runDiagnostics = async (code: number): Promise<DiagnosticsResult> => {
+const runDiagnostics = async (code: number, viewMode: DataViewMode = 'original'): Promise<DiagnosticsResult> => {
     const res = await fetch(`${API_BASE}/api/quant/diagnostics`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code })
+        body: JSON.stringify({ code, view_mode: viewMode })
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json();
@@ -137,7 +138,7 @@ const runMarkovSwitching = async (code: number, kRegimes: number = 2) => {
     return res.json();
 };
 
-const runValidation = async (code: number, modelType: string = 'arima', testSize: number = 12) => {
+const runValidation = async (code: number, viewMode: string = 'original', modelType: string = 'arima', testSize: number = 12) => {
     // Use AbortController with 2 minute timeout since auto_arima can take 30-60 seconds
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 minutes
@@ -146,7 +147,7 @@ const runValidation = async (code: number, modelType: string = 'arima', testSize
         const res = await fetch(`${API_BASE}/api/quant/validate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code, model_type: modelType, test_size: testSize }),
+            body: JSON.stringify({ code, model_type: modelType, test_size: testSize, view_mode: viewMode }),
             signal: controller.signal
         });
         clearTimeout(timeoutId);
@@ -268,6 +269,16 @@ export const QuantPipeline: React.FC = () => {
         validation: false
     });
 
+    // Data View Mode for transformed visualization
+    const [viewMode, setViewMode] = useState<DataViewMode>('original');
+
+    const VIEW_MODE_OPTIONS: { value: DataViewMode; label: string }[] = [
+        { value: 'original', label: 'Original (Nível)' },
+        { value: 'mom', label: 'Variação % (MoM)' },
+        { value: 'yoy', label: 'Acumulado 12m' },
+        { value: 'ytd', label: 'No Ano (YTD)' }
+    ];
+
     // Load indicators
     useEffect(() => {
         const load = async () => {
@@ -307,7 +318,7 @@ export const QuantPipeline: React.FC = () => {
 
         try {
             const [diagResult, breaksData] = await Promise.all([
-                runDiagnostics(primaryCode),
+                runDiagnostics(primaryCode, viewMode),
                 runStructuralBreaks(primaryCode)
             ]);
 
@@ -386,7 +397,7 @@ export const QuantPipeline: React.FC = () => {
         setError(null);
 
         try {
-            const result = await runValidation(primaryCode, 'arima', 12);
+            const result = await runValidation(primaryCode, viewMode, 'arima', 12);
             setValidationResult(result);
             setPhasesCompleted(prev => ({ ...prev, validation: true }));
         } catch (e: any) {
@@ -448,6 +459,20 @@ export const QuantPipeline: React.FC = () => {
                     {indicators.map((ind) => (
                         <option key={ind.code} value={ind.code}>
                             {ind.label || 'Indicador'}
+                        </option>
+                    ))}
+                </select>
+
+                {/* Data View Mode Selector */}
+                <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mt-4 block">Visão do Dado</label>
+                <select
+                    className="mt-2 w-full bg-[#0f0f12] border border-zinc-800 rounded px-3 py-2 text-sm text-zinc-300 focus:outline-none focus:border-emerald-500"
+                    value={viewMode}
+                    onChange={(e) => setViewMode(e.target.value as DataViewMode)}
+                >
+                    {VIEW_MODE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                            {opt.label}
                         </option>
                     ))}
                 </select>
@@ -576,6 +601,22 @@ export const QuantPipeline: React.FC = () => {
                         ))}
                     </select>
                 </div>
+            </div>
+
+            {/* Data View Mode Selector */}
+            <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+                <label className="text-[10px] font-bold text-zinc-500 uppercase">Visão do Dado</label>
+                <select
+                    className="mt-2 w-full bg-[#0f0f12] border border-zinc-800 rounded px-3 py-2 text-sm text-zinc-300 focus:outline-none focus:border-emerald-500"
+                    value={viewMode}
+                    onChange={(e) => setViewMode(e.target.value as DataViewMode)}
+                >
+                    {VIEW_MODE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                        </option>
+                    ))}
+                </select>
             </div>
 
             <button

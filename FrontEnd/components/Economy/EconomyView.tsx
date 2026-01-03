@@ -11,10 +11,10 @@ import { Search, ChevronRight, Layers, Activity, RefreshCw, LayoutDashboard, Pen
 import { fetchAllIndicatorsMetadata } from '../../services/api';
 import { TerminalPro } from './Terminal/TerminalPro';
 import { MarketSignals } from './MarketSignals';
-import { AlphaHunter } from './AlphaHunter';
 import { PortfolioSimulator } from './PortfolioSimulator';
+import { ProjectionsHub } from './ProjectionsHub';
 
-type ViewMode = 'dashboard' | 'chart' | 'projection' | 'quantlab' | 'terminal' | 'categoryDashboard' | 'builder' | 'alphahunter' | 'portfolio';
+type ViewMode = 'dashboard' | 'chart' | 'projection' | 'terminal' | 'categoryDashboard' | 'builder' | 'portfolio';
 
 export const EconomyView: React.FC = () => {
   const [currentView, setCurrentView] = useState<ViewMode>('dashboard');
@@ -226,13 +226,7 @@ export const EconomyView: React.FC = () => {
               onClick={() => setCurrentView('projection')}
               className={`w-full text-left px-3 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all ${currentView === 'projection' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
             >
-              <Activity size={12} /> Lab Econométrico
-            </button>
-            <button
-              onClick={() => setCurrentView('quantlab')}
-              className={`w-full text-left px-3 py-2 rounded text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all ${currentView === 'quantlab' ? 'bg-blue-900/50 text-blue-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-            >
-              <Activity size={12} /> Quant Lab (Projeções)
+              <Activity size={12} /> Projeções
             </button>
           </div>
 
@@ -315,16 +309,9 @@ export const EconomyView: React.FC = () => {
 
 
           {currentView === 'projection' && (
-            <EconometricLab />
+            <ProjectionsHub />
           )}
 
-          {currentView === 'quantlab' && (
-            <QuantLab />
-          )}
-
-          {currentView === 'alphahunter' && (
-            <AlphaHunter />
-          )}
 
           {currentView === 'portfolio' && (
             <PortfolioSimulator />

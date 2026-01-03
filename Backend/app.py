@@ -1,3 +1,53 @@
+"""
+================================================================================
+APP.PY - API PRINCIPAL DO PAINEL MACRO
+================================================================================
+
+SÍNTESE:
+--------
+Este é o arquivo principal do backend FastAPI que serve todos os endpoints da 
+aplicação. Ele coordena:
+- Endpoints REST para dados econômicos (indicadores, calendário, notícias)
+- Pipeline econométrico (Quant Lab) com 4 fases
+- Agendadores automáticos (ETL diário, keep-alive, calendário)
+- Conexão com Supabase para persistência de dados
+
+ENDPOINTS PRINCIPAIS:
+--------------------
+/api/indicadores     - GET  - Dados econômicos do BCB (IPCA, SELIC, PIB, etc.)
+/api/painel          - GET  - Resumo do mercado (cotações, mood)
+/api/fed             - GET  - Radar do Federal Reserve
+/api/news            - GET  - Notícias do mercado
+/api/calendar        - GET  - Calendário econômico
+/api/quant/diagnostics      - POST - Fase 1: Testes de estacionariedade
+/api/quant/cointegration    - POST - Fase 2: Teste de cointegração
+/api/quant/markov-switching - POST - Fase 3: Regimes de Markov
+/api/quant/validate         - POST - Fase 4: Backtesting/Validação
+
+DEPENDÊNCIAS LOCAIS:
+-------------------
+- etl_master.py          → Coleta de dados do BCB
+- motor_econometrico.py  → Modelos econométricos (HP, Granger, VAR)
+- modelo_quantitativo.py → Engine do Quant Pipeline (4 fases)
+- coletor_diario.py      → Dados de mercado em tempo real
+- coletor_investing.py   → Calendário do Investing.com
+- sinais_mercado.py      → Análise de sinais técnicos
+- motor_insights.py      → Geração de insights
+
+MANUTENÇÃO:
+-----------
+1. NOVO ENDPOINT: Adicionar função com decorator @app.get("/api/...") ou @app.post()
+2. MODIFICAR TRANSFORMAÇÕES: Editar função apply_view_mode_transform()
+3. ADICIONAR AGENDAMENTO: Usar scheduler.add_job(func, 'cron', hour=X)
+4. MODIFICAR CORS: Editar app.add_middleware(CORSMiddleware, ...)
+
+⚠️ IMPORTANTE: Reiniciar o servidor após qualquer edição: python app.py
+
+Autor: Equipe PainelMacro
+Última Atualização: 2026-01-02
+================================================================================
+"""
+
 import sys
 import os
 print(f"[INFO] Python Backend Initializing...")
@@ -41,17 +91,16 @@ from supabase import create_client, Client
 from sqlalchemy import create_engine, text
 
 # --- IMPORTACOES LOCAIS ---
-from updater import cache, fetch_market_data, get_fed_radar_logic, get_news_radar_logic
-from econometrics_engine import MacroSanitizer, EconometricModels, ForecastingModels
-from scraper_investing import get_investing_calendar
-from data_sanitizer import DataSanitizer, create_sanitizer_with_ipca, get_transformation_summary
-from market_signals import MarketSignalEngine
-from insights_engine import InsightsEngine
-from alpha_hunter import AlphaHunter
-from stress_testing import stress_engine
-from econometric_engine import econometric_engine
+# import automacao_dados
+from coletor_diario import cache, fetch_market_data, get_fed_radar_logic, get_news_radar_logic
+from motor_econometrico import MacroSanitizer, EconometricModels, ForecastingModels
+from coletor_investing import get_investing_calendar
+from sanitizador_dados import DataSanitizer, create_sanitizer_with_ipca, get_transformation_summary
+from sinais_mercado import MarketSignalEngine
+from motor_insights import InsightsEngine
+from motor_econometrico_legacy import econometric_engine
 from bcb import sgs
-from quant_pipeline import (
+from modelo_quantitativo import (
     DiagnosticGuardian, 
     CointegrationArchitect, 
     ImpactEngine, 
@@ -1240,30 +1289,95 @@ def api_run_svar(req: SvarRequest):
 
 class DiagnosticsRequest(BaseModel):
     code: int
+    view_mode: str = 'original'  # original, mom, yoy, ytd
+
+
+def apply_view_mode_transform(series: pd.Series, view_mode: str) -> pd.Series:
+    """
+    Aplica transformação na série conforme o modo de visualização selecionado.
+    
+    - original: Dados brutos (nível)
+    - mom: Variação % mês a mês (Month-over-Month)
+    - yoy: Acumulado 12 meses (soma rolante)
+    - ytd: Acumulado no ano (reinicia em janeiro)
+    """
+    if view_mode == 'original' or not view_mode:
+        return series
+    
+    if view_mode == 'mom':
+        # Variação percentual mês a mês
+        result = series.pct_change() * 100
+        return result.dropna()
+    
+    if view_mode == 'yoy':
+        # Cálculo composto de 12 meses (para dados como IPCA)
+        # Fórmula: ((1+m1/100) * (1+m2/100) * ... * (1+m12/100) - 1) * 100
+        fator = (series / 100) + 1
+        result = (fator.rolling(window=12).apply(np.prod, raw=True) - 1) * 100
+        return result.dropna()
+    
+    if view_mode == 'ytd':
+        # Acumulado no ano (reinicia em janeiro)
+        result = series.copy()
+        ytd_values = []
+        current_year = None
+        ytd_sum = 0
+        
+        for date, value in series.items():
+            year = date.year
+            month = date.month
+            
+            if year != current_year or month == 1:
+                current_year = year
+                ytd_sum = value
+            else:
+                ytd_sum += value
+            
+            ytd_values.append(ytd_sum)
+        
+        result = pd.Series(ytd_values, index=series.index)
+        return result
+    
+    return series
 
 @app.post("/api/quant/diagnostics")
 def api_quant_diagnostics(req: DiagnosticsRequest):
     """
     Phase 1: Testes de Estacionariedade (ADF, KPSS, PP).
     
-    Retorna status da serie e recomendacao de diferenciacao se necessario.
+    Retorna status da série e recomendação de diferenciação se necessário.
+    Aceita view_mode para aplicar transformação antes dos testes.
     """
-    # Check cache first
-    cached = pipeline_cache.get("diagnostics", {"code": req.code})
+    print(f"[DEBUG] api_quant_diagnostics: code={req.code}, view_mode='{req.view_mode}'")
+    
+    # Check cache first (include view_mode in cache key)
+    cache_params = {"code": req.code, "view_mode": req.view_mode}
+    cached = pipeline_cache.get("diagnostics", cache_params)
     if cached:
+        print(f"[DEBUG] Returning CACHED result for code={req.code}, view_mode='{req.view_mode}'")
         return cached
     
     series = get_series_data(req.code)
     if series.empty:
         raise HTTPException(status_code=404, detail="Series not found or empty")
     
+    print(f"[DEBUG] Original series length: {len(series)}")
+    
+    # Apply view mode transformation
+    transformed_series = apply_view_mode_transform(series, req.view_mode)
+    print(f"[DEBUG] Transformed series length: {len(transformed_series)} (view_mode='{req.view_mode}')")
+    if transformed_series.empty:
+        raise HTTPException(status_code=400, detail=f"Transformation '{req.view_mode}' resulted in empty series (not enough data)")
+    
     try:
-        result = DiagnosticGuardian.run_all_stationarity_tests(series)
+        result = DiagnosticGuardian.run_all_stationarity_tests(transformed_series)
         result["series_code"] = req.code
-        result["series_length"] = len(series)
+        result["series_length"] = len(transformed_series)
+        result["view_mode_applied"] = req.view_mode
+        result["original_length"] = len(series)
         
         # Cache the result
-        pipeline_cache.set("diagnostics", {"code": req.code}, result)
+        pipeline_cache.set("diagnostics", cache_params, result)
         
         return result
     except Exception as e:
@@ -1607,6 +1721,7 @@ class ValidationRequest(BaseModel):
     code: int
     model_type: str = "arima"
     test_size: int = 12
+    view_mode: str = "original"  # NEW: Apply same transformation as Phase 1
 
 @app.post("/api/quant/validate")
 async def api_quant_validate(req: ValidationRequest):
@@ -1619,7 +1734,7 @@ async def api_quant_validate(req: ValidationRequest):
     import asyncio
     import concurrent.futures
     
-    print(f"[DEBUG] /api/quant/validate called with code={req.code}, model_type={req.model_type}")
+    print(f"[DEBUG] /api/quant/validate called with code={req.code}, model_type={req.model_type}, view_mode={req.view_mode}")
     
     def run_validation_sync():
         """Run CPU-intensive validation in thread pool to avoid blocking event loop"""
@@ -1631,10 +1746,17 @@ async def api_quant_validate(req: ValidationRequest):
             if series.empty:
                 return {"error": "Series not found or empty", "error_code": 404}
             
+            # Apply view mode transformation (same as Phase 1)
+            transformed_series = apply_view_mode_transform(series, req.view_mode)
+            print(f"[DEBUG] Transformed series: {len(transformed_series)} points (view_mode={req.view_mode})")
+            
+            if transformed_series.empty:
+                return {"error": f"Transformation '{req.view_mode}' resulted in empty series", "error_code": 400}
+            
             print(f"[DEBUG] Running backtest...")
-            # Run backtest to get residuals
+            # Run backtest to get residuals - NOW USING TRANSFORMED SERIES
             backtest_result = ForecastingModels.run_backtest(
-                series, 
+                transformed_series, 
                 model_type=req.model_type, 
                 test_size=req.test_size
             )
@@ -1767,8 +1889,10 @@ if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 10000))
     # Configure uvicorn with longer timeout for CPU-intensive operations like auto_arima
+    # NOTE: Using app object directly instead of "app:app" string to avoid conflict 
+    # with app/ directory (Python imports directory as package before .py file)
     uvicorn.run(
-        "app:app", 
+        app,  # Direct reference to FastAPI app object
         host="0.0.0.0", 
         port=port,
         timeout_keep_alive=120,  # Keep connection alive for 2 minutes
