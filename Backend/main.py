@@ -37,9 +37,7 @@ from domains.home.routes import router as home_router
 from domains.terminal.routes import router as terminal_router
 from domains.calendar.routes import router as calendar_router
 from domains.economy.routes import router as economy_router
-
-# TODO: Fase 3 - Migrar quant routes
-# from quant.routes import router as quant_router
+from quant.routes import router as quant_router
 
 
 # ==============================================================================
@@ -66,7 +64,7 @@ app.include_router(home_router)
 app.include_router(terminal_router)
 app.include_router(calendar_router)
 app.include_router(economy_router)
-# app.include_router(quant_router)  # TODO: Fase 3
+app.include_router(quant_router)
 
 
 # ==============================================================================
