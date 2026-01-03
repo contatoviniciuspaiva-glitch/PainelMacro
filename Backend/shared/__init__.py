@@ -1,0 +1,1 @@
+# Shared Module - Utilitários globais
