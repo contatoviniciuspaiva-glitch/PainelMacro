@@ -181,7 +181,8 @@ class BrazilEconomyService:
                 "data": [dict(row._mapping) for row in result]
             }
         except Exception as e:
-            return {"status": "error", "message": str(e)}
+            print(f"[ERROR] get_recessoes: {e}")
+            return {"status": "error", "message": "Erro ao buscar períodos de recessão."}
     
     @staticmethod
     def force_update() -> dict:
@@ -192,4 +193,6 @@ class BrazilEconomyService:
             run_etl()
             return {"status": "sucesso", "mensagem": "Dados econômicos atualizados!"}
         except Exception as e:
-            return {"status": "erro", "mensagem": str(e)}
+            print(f"[ERROR] force_update: {e}")
+            return {"status": "erro", "mensagem": "Erro ao executar atualização. Contate o suporte."}
+

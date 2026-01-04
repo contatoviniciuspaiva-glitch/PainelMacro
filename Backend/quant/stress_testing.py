@@ -198,6 +198,16 @@ class StressTestingEngine:
         if not portfolio:
             raise ValueError("Portfólio vazio. Adicione ao menos um ativo.")
         
+        # SECURITY: Validate portfolio values - prevent negative/zero manipulation
+        for item in portfolio:
+            value = item.get("value", 0)
+            if not isinstance(value, (int, float)):
+                raise ValueError(f"Valor inválido: '{value}' não é numérico.")
+            if value <= 0:
+                raise ValueError(f"Valor deve ser positivo. Recebido: {value}")
+            if value > 1_000_000_000_000:  # 1 trilhão - limite razoável
+                raise ValueError(f"Valor muito alto: {value}")
+        
         assets_results = []
         total_invested = 0.0
         total_impact_brl = 0.0

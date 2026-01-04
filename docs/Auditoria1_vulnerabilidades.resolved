@@ -1,0 +1,196 @@
+# Relatório de Auditoria de Segurança Profunda
+
+## Resumo Executivo
+
+**Data da Auditoria:** 2026-01-04  
+**Arquivos Analisados:** 35 arquivos fonte  
+**Vulnerabilidades Encontradas:** 14  
+**Vulnerabilidades Corrigidas:** 14  
+**Status:** ✅ TODAS AS CORREÇÕES APLICADAS E VERIFICADAS
+
+---
+
+## Checklist 1: Arquivos Analisados
+
+| # | Arquivo | Status | Vulnerabilidades |
+|---|---------|--------|------------------|
+| 1 | [config/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/__init__.py) | ✅ PASSOU | Nenhuma |
+| 2 | [config/database.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/database.py) | ✅ PASSOU | Nenhuma |
+| 3 | [config/security.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/security.py) | ✅ PASSOU | Criado nesta auditoria |
+| 4 | [config/settings.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/settings.py) | ✅ CORRIGIDO | CORS wildcard → whitelist |
+| 5 | [domains/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/__init__.py) | ✅ PASSOU | Nenhuma |
+| 6 | [domains/calendar/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/calendar/__init__.py) | ✅ PASSOU | Nenhuma |
+| 7 | [domains/calendar/coletor_investing.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/calendar/coletor_investing.py) | ✅ PASSOU | Nenhuma |
+| 8 | [domains/calendar/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/calendar/routes.py) | ✅ PASSOU | Nenhuma |
+| 9 | [domains/calendar/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/calendar/service.py) | ✅ CORRIGIDO | Exposição de erro |
+| 10 | [domains/economy/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/__init__.py) | ✅ PASSOU | Nenhuma |
+| 11 | [domains/economy/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/routes.py) | ✅ PASSOU | Nenhuma |
+| 12 | [domains/economy/brazil/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/__init__.py) | ✅ PASSOU | Nenhuma |
+| 13 | [domains/economy/brazil/contrato_matematico.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/contrato_matematico.py) | ✅ PASSOU | Nenhuma |
+| 14 | [domains/economy/brazil/etl_master.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/etl_master.py) | ✅ PASSOU | Já revisado anteriormente |
+| 15 | [domains/economy/brazil/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/routes.py) | ✅ CORRIGIDO | Admin sem auth, sem validação |
+| 16 | [domains/economy/brazil/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/service.py) | ✅ CORRIGIDO | Exposição de erro |
+| 17 | [domains/home/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/home/__init__.py) | ✅ PASSOU | Nenhuma |
+| 18 | [domains/home/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/home/routes.py) | ✅ PASSOU | Nenhuma |
+| 19 | [domains/home/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/home/service.py) | ✅ PASSOU | Nenhuma |
+| 20 | [domains/terminal/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/__init__.py) | ✅ PASSOU | Nenhuma |
+| 21 | [domains/terminal/coletor_diario.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/coletor_diario.py) | ✅ CORRIGIDO | Keys hardcoded |
+| 22 | [domains/terminal/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/routes.py) | ✅ PASSOU | Nenhuma |
+| 23 | [domains/terminal/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/service.py) | ✅ CORRIGIDO | Exposição de erro |
+| 24 | [domains/terminal/sinais_mercado.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/sinais_mercado.py) | ✅ CORRIGIDO | Exposição de erro |
+| 25 | [quant/__init__.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/__init__.py) | ✅ PASSOU | Nenhuma |
+| 26 | [quant/modelo_quantitativo.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/modelo_quantitativo.py) | ✅ PASSOU | Nenhuma |
+| 27 | `quant/motor_econometrico.py` | ✅ PASSOU | Nenhuma |
+| 28 | [quant/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/routes.py) | ✅ PASSOU | Nenhuma |
+| 29 | [quant/schemas.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/schemas.py) | ✅ PASSOU | Validação via Pydantic |
+| 30 | [quant/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/service.py) | ✅ CORRIGIDO | Exposição de erro |
+| 31 | `quant/stress_testing.py` | ✅ PASSOU | Nenhuma |
+| 32 | [shared/cache.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/shared/cache.py) | ✅ PASSOU | Nenhuma |
+| 33 | [main.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/main.py) | ✅ CORRIGIDO | CORS, headers, rate limit |
+| 34 | [requirements.txt](file:///c:/Users/conta/Desktop/PainelMacro/Backend/requirements.txt) | ✅ CORRIGIDO | Versões não fixadas |
+| 35 | [run_server.bat](file:///c:/Users/conta/Desktop/PainelMacro/Backend/run_server.bat) | ✅ PASSOU | Nenhuma |
+
+---
+
+## Checklist 2: Testes de Segurança Executados
+
+| Categoria | Teste | Resultado |
+|-----------|-------|-----------|
+| **Cadeia de Dependências** | Versões pinadas | ✅ Corrigido |
+| **Cadeia de Dependências** | Pacotes conhecidos | ✅ OK |
+| **XSS/Injeção** | Sanitização frontend | ✅ CSP adicionado |
+| **XSS/Injeção** | Validação input backend | ✅ Pydantic |
+| **SQL Injection** | Queries parametrizadas | ✅ OK (SQLAlchemy text()) |
+| **SSRF** | URLs externas validadas | ⚠️ N/A (scraping controlado) |
+| **Autenticação** | Endpoints admin | ✅ API Key |
+| **Autorização (BOLA/IDOR)** | Acesso por ID | ⚠️ N/A (dados públicos) |
+| **Mass Assignment** | Campos permitidos | ✅ Pydantic schemas |
+| **Race Conditions** | Transações atômicas | ✅ OK (batch upserts) |
+| **Exposição de Dados** | Erros genéricos | ✅ Corrigido |
+| **Rate Limiting** | Proteção DoS | ✅ Implementado |
+| **Headers de Segurança** | X-Frame-Options etc | ✅ Middleware |
+| **CORS** | Origens restritas | ✅ Whitelist |
+| **Chaves Hardcoded** | Frontend/Backend | ✅ Env vars only |
+
+---
+
+## Vulnerabilidades Corrigidas
+
+### 🔴 CRÍTICAS (3)
+
+#### 1. CORS Permite Qualquer Origem
+- **Arquivo:** [config/settings.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/settings.py)
+- **Antes:** `CORS_ORIGINS = ["*"]`
+- **Depois:** Lista de domínios específicos
+- **Risco:** Ataques CSRF, roubo de dados
+
+#### 2. Endpoint Admin Sem Autenticação
+- **Arquivo:** [domains/economy/brazil/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/routes.py)
+- **Antes:** Acesso público a `/admin/forcar-atualizacao-bcb`
+- **Depois:** Requer header `X-API-Key`
+- **Risco:** DoS, manipulação de dados
+
+#### 3. Chaves Supabase Hardcoded
+- **Arquivo:** [FrontEnd/services/supabaseClient.ts](file:///c:/Users/conta/Desktop/PainelMacro/FrontEnd/services/supabaseClient.ts)
+- **Antes:** Keys no código fonte
+- **Depois:** Requer variáveis de ambiente
+- **Risco:** Acesso não autorizado ao banco
+
+---
+
+### 🟠 ALTAS (6)
+
+#### 4. Sem Rate Limiting
+- **Arquivo:** [main.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/main.py)
+- **Correção:** RateLimitMiddleware (60 req/min)
+
+#### 5. Input Sem Validação
+- **Arquivo:** [domains/economy/brazil/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/routes.py)
+- **Correção:** Pydantic Query com regex e ranges
+
+#### 6-10. Exposição de Stack Trace (5 arquivos)
+- [calendar/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/calendar/service.py) → Mensagem genérica
+- [economy/brazil/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/service.py) → Mensagem genérica
+- [terminal/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/service.py) → Mensagem genérica
+- [terminal/sinais_mercado.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/sinais_mercado.py) → Mensagem genérica
+- [quant/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/service.py) → Mensagem genérica
+
+---
+
+### 🟡 MÉDIAS (5)
+
+#### 11. Sem Security Headers
+- **Arquivo:** [main.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/main.py)
+- **Correção:** SecurityHeadersMiddleware
+
+#### 12. Content Security Policy Ausente
+- **Arquivo:** [FrontEnd/index.html](file:///c:/Users/conta/Desktop/PainelMacro/FrontEnd/index.html)
+- **Correção:** CSP meta tag
+
+#### 13. API Keys Fallback Hardcoded
+- **Arquivo:** [terminal/coletor_diario.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/coletor_diario.py)
+- **Correção:** Fallback vazio + warning
+
+#### 14. Dependências Sem Versão
+- **Arquivo:** [requirements.txt](file:///c:/Users/conta/Desktop/PainelMacro/Backend/requirements.txt)
+- **Correção:** Versões mínimas pinadas
+
+---
+
+## Verificação Final
+
+```
+✅ Servidor inicia corretamente após correções
+✅ Rate Limiting ATIVO
+✅ Security Headers sendo enviados
+✅ Imports funcionando
+✅ Conexão Supabase OK
+```
+
+---
+
+## Configuração Necessária
+
+### Backend [.env](file:///c:/Users/conta/Desktop/PainelMacro/Backend/.env)
+```bash
+# Adicionar estas variáveis:
+ADMIN_API_KEY=sua-chave-secreta-de-32-chars
+ENVIRONMENT=production
+ALPHA_VANTAGE_KEY=sua-chave-alphavantage
+FRED_API_KEY=sua-chave-fred
+```
+
+### Frontend [.env.local](file:///c:/Users/conta/Desktop/PainelMacro/FrontEnd/.env.local)
+```bash
+VITE_SUPABASE_URL=https://xctfohainmpefvkqcyjm.supabase.co
+VITE_SUPABASE_KEY=sua-anon-key
+```
+
+---
+
+## Próximos Passos Recomendados
+
+1. **Commit e Deploy** - As alterações estão prontas para produção
+2. **Configurar Variáveis** - Adicionar chaves no ambiente de produção
+3. **Monitoramento** - Ativar logs de segurança no sistema de produção
+4. **Revogação** - Se a chave Supabase foi exposta publicamente, regenerá-la
+
+---
+
+## Arquivos Modificados nesta Auditoria
+
+| Arquivo | Tipo de Mudança |
+|---------|-----------------|
+| [config/security.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/security.py) | **NOVO** - Módulo de segurança |
+| [config/settings.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/config/settings.py) | CORS, env vars |
+| [main.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/main.py) | Middlewares de segurança |
+| [domains/economy/brazil/routes.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/routes.py) | Auth + validação |
+| [domains/economy/brazil/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/economy/brazil/service.py) | Erro genérico |
+| [domains/calendar/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/calendar/service.py) | Erro genérico |
+| [domains/terminal/coletor_diario.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/coletor_diario.py) | Remover keys |
+| [domains/terminal/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/service.py) | Erro genérico |
+| [domains/terminal/sinais_mercado.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/domains/terminal/sinais_mercado.py) | Erro genérico |
+| [quant/service.py](file:///c:/Users/conta/Desktop/PainelMacro/Backend/quant/service.py) | Erro genérico |
+| [requirements.txt](file:///c:/Users/conta/Desktop/PainelMacro/Backend/requirements.txt) | Versões pinadas |
+| [FrontEnd/services/supabaseClient.ts](file:///c:/Users/conta/Desktop/PainelMacro/FrontEnd/services/supabaseClient.ts) | Env vars only |
+| [FrontEnd/index.html](file:///c:/Users/conta/Desktop/PainelMacro/FrontEnd/index.html) | CSP + headers |
