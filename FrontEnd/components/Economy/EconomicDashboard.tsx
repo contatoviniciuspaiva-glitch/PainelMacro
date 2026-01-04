@@ -259,28 +259,28 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <HighlightCard
                         label="Taxa Selic"
-                        value={data?.selic.toFixed(2)} unit="%"
+                        value={data?.selic?.toFixed(2)} unit="%"
                         icon={<Scale size={14} />}
                         color="bg-blue-500"
                     />
                     <HighlightCard
                         label="IPCA (12 Meses)"
-                        value={data?.ipca12m.toFixed(2)} unit="%"
+                        value={data?.ipca12m?.toFixed(2)} unit="%"
                         icon={<Thermometer size={14} />}
-                        color={data?.ipca12m > 4.5 ? "bg-rose-500" : "bg-emerald-500"}
+                        color={(data?.ipca12m || 0) > 4.5 ? "bg-rose-500" : "bg-emerald-500"}
                     />
                     <HighlightCard
                         label="PIB (IBC-Br)"
-                        value={data?.ibcBrVal.toFixed(1)} unit="pts"
+                        value={data?.ibcBrVal?.toFixed(1)} unit="pts"
                         icon={<BarChart3 size={14} />}
                         color="bg-amber-500"
                         change={null}
                     />
                     <HighlightCard
                         label="Dívida/PIB"
-                        value={data?.dividaBruta.toFixed(1)} unit="%"
+                        value={data?.dividaBruta?.toFixed(1)} unit="%"
                         icon={<Landmark size={14} />}
-                        color={data?.dividaBruta > 80 ? "bg-rose-500" : "bg-zinc-500"}
+                        color={(data?.dividaBruta || 0) > 80 ? "bg-rose-500" : "bg-zinc-500"}
                     />
                 </div>
 
@@ -291,22 +291,22 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     <SectionPanel title="Política Monetária & Preços" icon={<Thermometer size={12} className="text-rose-500" />} borderColor="border-t-rose-500">
                         <TerminalRow
                             label="IPCA (Oficial)"
-                            value={data?.ipca12m.toFixed(2)} unit="%"
+                            value={data?.ipca12m?.toFixed(2)} unit="%"
                             subtext="Meta: 3.00% (+/- 1.5)"
-                            colorOverride={data?.ipca12m > 4.5 ? "text-rose-500" : "text-emerald-500"}
+                            colorOverride={(data?.ipca12m || 0) > 4.5 ? "text-rose-500" : "text-emerald-500"}
                             highlight
                             onClick={() => onSelectIndicator({ code: 433, label: 'IPCA', defaultView: 'YOY' })}
                         />
                         <TerminalRow
                             label="IPCA Serviços"
-                            value={data?.ipcaServicos12m.toFixed(2)} unit="%"
+                            value={data?.ipcaServicos12m?.toFixed(2)} unit="%"
                             subtext="Inflação Inercial"
                             colorOverride="text-amber-500"
                             onClick={() => onSelectIndicator({ code: 10843, label: 'IPCA Serviços', defaultView: 'YOY' })}
                         />
                         <TerminalRow
                             label="Taxa Selic Meta"
-                            value={data?.selic.toFixed(2)} unit="%"
+                            value={data?.selic?.toFixed(2)} unit="%"
                             subtext="Custo do Dinheiro"
                             colorOverride="text-blue-400"
                             onClick={() => onSelectIndicator({ code: 4189, label: 'Selic Meta', defaultView: 'MENSAL' })}
@@ -314,7 +314,7 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                         <div className="px-3 py-3 mt-2 bg-zinc-900/30 border-t border-zinc-800">
                             <div className="flex justify-between items-center">
                                 <span className="text-[10px] font-bold text-zinc-500 uppercase">Juro Real (Ex-Post)</span>
-                                <span className="text-xl font-mono font-bold text-emerald-400">~{data?.juroReal.toFixed(2)}%</span>
+                                <span className="text-xl font-mono font-bold text-emerald-400">~{data?.juroReal?.toFixed(2)}%</span>
                             </div>
                             <div className="w-full h-1 bg-zinc-800 rounded-full mt-2 overflow-hidden">
                                 <div className="h-full bg-emerald-500" style={{ width: `${Math.min(Math.max(data?.juroReal || 0, 0) * 10, 100)}%` }}></div>
@@ -326,29 +326,29 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     <SectionPanel title="Atividade Econômica Real" icon={<Gauge size={12} className="text-amber-500" />} borderColor="border-t-amber-500">
                         <TerminalRow
                             label="IBC-Br (Dessazonalizado)"
-                            value={data?.ibcBrVal.toFixed(1)} unit=" pts"
+                            value={data?.ibcBrVal?.toFixed(1)} unit=" pts"
                             trend={data?.ibcBrMom}
-                            subtext={`Variação Mensal: ${data?.ibcBrMom > 0 ? '+' : ''}${data?.ibcBrMom.toFixed(2)}%`}
+                            subtext={`Variação Mensal: ${(data?.ibcBrMom || 0) > 0 ? '+' : ''}${data?.ibcBrMom?.toFixed(2)}%`}
                             highlight
                             onClick={() => onSelectIndicator({ code: 24363, label: 'IBC-Br', defaultView: 'MENSAL' })}
                         />
                         <TerminalRow
                             label="Taxa de Desemprego"
-                            value={data?.desemprego.toFixed(1)} unit="%"
+                            value={data?.desemprego?.toFixed(1)} unit="%"
                             subtext="PNAD Contínua"
-                            colorOverride={data?.desemprego > 9 ? "text-amber-500" : "text-emerald-500"} // Menor melhor
+                            colorOverride={(data?.desemprego || 0) > 9 ? "text-amber-500" : "text-emerald-500"} // Menor melhor
                             onClick={() => onSelectIndicator({ code: 24369, label: 'Desemprego', defaultView: 'MENSAL' })}
                         />
                         <TerminalRow
                             label="Vendas Varejo Ampliado"
-                            value={data?.varejoAmpliadoYoy > 0 ? `+${data?.varejoAmpliadoYoy.toFixed(1)}` : data?.varejoAmpliadoYoy.toFixed(1)} unit="%"
+                            value={(data?.varejoAmpliadoYoy || 0) > 0 ? `+${data?.varejoAmpliadoYoy?.toFixed(1)}` : data?.varejoAmpliadoYoy?.toFixed(1)} unit="%"
                             subtext="Variação Anual (YoY)"
                             trend={data?.varejoAmpliadoYoy}
                             onClick={() => onSelectIndicator({ code: 28473, label: 'Varejo Ampliado', defaultView: 'YOY' })}
                         />
                         <TerminalRow
                             label="Volume de Serviços"
-                            value={data?.servicosYoy > 0 ? `+${data?.servicosYoy.toFixed(1)}` : data?.servicosYoy.toFixed(1)} unit="%"
+                            value={(data?.servicosYoy || 0) > 0 ? `+${data?.servicosYoy?.toFixed(1)}` : data?.servicosYoy?.toFixed(1)} unit="%"
                             subtext="Variação Anual (YoY)"
                             trend={data?.servicosYoy}
                             onClick={() => onSelectIndicator({ code: 28485, label: 'Volume de Serviços', defaultView: 'YOY' })}
@@ -359,17 +359,17 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                     <SectionPanel title="Contas Nacionais & Risco" icon={<Landmark size={12} className="text-blue-500" />} borderColor="border-t-blue-500">
                         <TerminalRow
                             label="Dívida Bruta / PIB"
-                            value={data?.dividaBruta.toFixed(1)} unit="%"
+                            value={data?.dividaBruta?.toFixed(1)} unit="%"
                             subtext="Solvência Soberana"
-                            colorOverride={data?.dividaBruta > 78 ? "text-rose-500" : "text-zinc-300"}
+                            colorOverride={(data?.dividaBruta || 0) > 78 ? "text-rose-500" : "text-zinc-300"}
                             highlight
                             onClick={() => onSelectIndicator({ code: 13762, label: 'Dívida Bruta', defaultView: 'MENSAL' })}
                         />
                         <TerminalRow
                             label="Resultado Primário (12m)"
-                            value={data?.primario12m.toFixed(2)} unit="%"
+                            value={data?.primario12m?.toFixed(2)} unit="%"
                             subtext="Necessidade de Financiamento"
-                            colorOverride={data?.primario12m >= 0 ? "text-emerald-500" : "text-rose-500"}
+                            colorOverride={(data?.primario12m || 0) >= 0 ? "text-emerald-500" : "text-rose-500"}
                             onClick={() => onSelectIndicator({ code: 5793, label: 'Resultado Primário', defaultView: 'MENSAL' })}
                         />
                         <div className="border-t border-zinc-800 my-1"></div>
@@ -382,9 +382,9 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
                         />
                         <TerminalRow
                             label="Inadimplência PF"
-                            value={data?.inadimplencia.toFixed(1)} unit="%"
+                            value={data?.inadimplencia?.toFixed(1)} unit="%"
                             subtext="Risco de Crédito"
-                            colorOverride={data?.inadimplencia > 4 ? "text-rose-500" : "text-zinc-300"}
+                            colorOverride={(data?.inadimplencia || 0) > 4 ? "text-rose-500" : "text-zinc-300"}
                             onClick={() => onSelectIndicator({ code: 21082, label: 'Inadimplência PF', defaultView: 'MENSAL' })}
                         />
                     </SectionPanel>

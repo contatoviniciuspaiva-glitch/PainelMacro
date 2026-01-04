@@ -126,8 +126,8 @@ class QuantService:
         elif view_mode == 'yoy':
             series = series.rolling(12).sum()
         
-        guardian = DiagnosticGuardian()
-        return guardian.run_all_tests(series)
+        result = DiagnosticGuardian.run_all_stationarity_tests(series)
+        return result
     
     @staticmethod
     def structural_breaks(code: int, min_segment: int = 24) -> dict:
@@ -139,11 +139,25 @@ class QuantService:
     
     @staticmethod
     def differencing(code: int, d: int = 1) -> dict:
-        """Phase 1: Aplica diferenciação."""
+        """Phase 1: Aplica diferenciação e roda novos diagnósticos."""
         from quant.modelo_quantitativo import DiagnosticGuardian
         series = get_series_data(code)
-        guardian = DiagnosticGuardian()
-        return guardian.apply_differencing(series, d)
+        
+        # Aplica diferenciação
+        diff_series = series.copy()
+        for _ in range(d):
+            diff_series = diff_series.diff()
+        diff_series = diff_series.dropna()
+        
+        # Roda diagnósticos na série diferenciada
+        new_diagnostics = DiagnosticGuardian.run_all_stationarity_tests(diff_series)
+        
+        return {
+            "d_applied": d,
+            "original_length": len(series),
+            "new_length": len(diff_series),
+            "new_diagnostics": new_diagnostics
+        }
     
     # ==========================================================================
     # QUANT PIPELINE PHASE 2: Cointegration
@@ -155,8 +169,7 @@ class QuantService:
         series_list = [get_series_data(c) for c in codes]
         df = pd.concat(series_list, axis=1).dropna()
         df.columns = [str(c) for c in codes]
-        architect = CointegrationArchitect()
-        return architect.run_johansen(df, k_ar_diff)
+        return CointegrationArchitect.test_johansen(df, k_ar_diff=k_ar_diff)
     
     @staticmethod
     def vecm(codes: List[int], k_ar_diff: int = 1, coint_rank: int = 1) -> dict:
@@ -188,8 +201,7 @@ class QuantService:
         series_list = [get_series_data(c) for c in codes]
         df = pd.concat(series_list, axis=1).dropna()
         df.columns = [str(c) for c in codes]
-        engine = ImpactEngine()
-        return engine.local_projections(df, str(shock_code), str(response_code), horizons)
+        return ImpactEngine.compute_local_projections(df, str(shock_code), str(response_code), horizons)
     
     @staticmethod
     def pass_through(base_code: int, response_code: int, shock_pct: float, periods: int) -> dict:
@@ -197,24 +209,26 @@ class QuantService:
         from quant.modelo_quantitativo import ImpactEngine
         base = get_series_data(base_code)
         response = get_series_data(response_code)
-        engine = ImpactEngine()
-        return engine.calculate_pass_through(base, response, shock_pct, periods)
+        df = pd.concat([base, response], axis=1).dropna()
+        df.columns = [str(base_code), str(response_code)]
+        return ImpactEngine.compute_pass_through(df, str(base_code), str(response_code), shock_pct, periods)
     
     @staticmethod
     def markov_switching(code: int, k_regimes: int = 2, order: int = 2) -> dict:
         """Phase 3: Markov Switching."""
         from quant.modelo_quantitativo import ImpactEngine
         series = get_series_data(code)
-        engine = ImpactEngine()
-        return engine.markov_switching(series, k_regimes, order)
+        return ImpactEngine.fit_markov_switching(series, k_regimes, order)
     
     # ==========================================================================
     # QUANT PIPELINE PHASE 4: Validation
     # ==========================================================================
     @staticmethod
-    async def validate(code: int, model_type: str, test_size: int, view_mode: str) -> dict:
+    def validate(code: int, model_type: str, test_size: int, view_mode: str) -> dict:
         """Phase 4: Validação completa do modelo."""
         from quant.modelo_quantitativo import ValidationAuditor
+        import pmdarima as pm
+        
         series = get_series_data(code)
         
         # Aplica transformação
@@ -223,12 +237,48 @@ class QuantService:
         elif view_mode == 'yoy':
             series = series.rolling(12).sum()
         
-        auditor = ValidationAuditor()
+        series = series.dropna()
         
-        # Executa em thread pool para não bloquear
-        with ThreadPoolExecutor() as executor:
-            future = executor.submit(auditor.full_validation, series, model_type, test_size)
-            return future.result()
+        if len(series) < 30:
+            return {"error": "Insufficient data for validation (need >= 30 observations)"}
+        
+        try:
+            # Split into train/test
+            if test_size >= len(series):
+                test_size = len(series) // 4
+            
+            train = series[:-test_size] if test_size > 0 else series
+            
+            # Fit ARIMA model
+            model = pm.auto_arima(
+                train.values,
+                seasonal=False,
+                stepwise=True,
+                suppress_warnings=True,
+                error_action='ignore',
+                max_p=3, max_q=3, max_d=2
+            )
+            
+            # Get residuals
+            residuals = pd.Series(model.resid())
+            
+            # Generate validation report
+            report = ValidationAuditor.generate_validation_report(residuals)
+            
+            # Add model info
+            report["model_info"] = {
+                "model_type": model_type,
+                "order": model.order,
+                "aic": float(model.aic()),
+                "bic": float(model.bic()),
+                "n_train": len(train),
+                "test_size": test_size
+            }
+            
+            return report
+            
+        except Exception as e:
+            return {"error": f"Validation failed: {str(e)}"}
     
     @staticmethod
     def residual_diagnostics(residuals: List[float]) -> dict:
@@ -269,3 +319,19 @@ class QuantService:
         from shared.sanitizador_dados import sanitizar_serie
         series = get_series_data(code)
         return sanitizar_serie(series, deflate, deseasonalize, treat_covid)
+
+    # ==========================================================================
+    # STRESS TESTING
+    # ==========================================================================
+    @staticmethod
+    def get_stress_test_assets() -> dict:
+        """Retorna ativos disponíveis para stress test, organizados por categoria."""
+        from quant.stress_testing import stress_engine
+        return stress_engine.get_available_assets()
+
+    @staticmethod
+    def run_stress_test(portfolio: list, shocks: dict) -> dict:
+        """Executa stress test completo na carteira."""
+        from quant.stress_testing import stress_engine
+        return stress_engine.run_stress_test(portfolio, shocks)
+

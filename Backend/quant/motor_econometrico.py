@@ -680,3 +680,173 @@ class ForecastingModels:
         except Exception as e:
             return pd.DataFrame({'error': [str(e)]})
 
+
+# ==============================================================================
+# 4. WRAPPER FUNCTIONS (Service Compatibility Layer)
+# ==============================================================================
+# Funções de nível de módulo que mapeiam para métodos das classes acima.
+# Usadas pelo service.py que espera funções como rodar_hp_filter(), rodar_granger(), etc.
+
+def rodar_hp_filter(series: pd.Series, lamb: float = 14400) -> dict:
+    """
+    Wrapper para EconometricModels.calculate_output_gap() - Filtro HP.
+    
+    Returns:
+        dict: { 'cycle': list, 'trend': list, 'dates': list }
+    """
+    result = EconometricModels.calculate_output_gap(series, lamb)
+    
+    if 'cycle' not in result or result['cycle'].empty:
+        return {'error': 'Unable to calculate HP Filter - insufficient data'}
+    
+    return {
+        'cycle': result['cycle'].tolist(),
+        'trend': result['trend'].tolist(),
+        'dates': [d.strftime('%Y-%m-%d') for d in result['cycle'].index]
+    }
+
+
+def rodar_granger(target: pd.Series, predictor: pd.Series, max_lag: int = 6) -> dict:
+    """
+    Wrapper para EconometricModels.detect_lead_lag() - Causalidade Granger.
+    
+    Returns:
+        dict: { 'is_causal': bool, 'best_lag': int, 'p_value': float }
+    """
+    return EconometricModels.detect_lead_lag(target, predictor, max_lag)
+
+
+def rodar_var_irf(df: pd.DataFrame, shock_idx: int, response_idx: int, periods: int = 24) -> dict:
+    """
+    Wrapper para EconometricModels.simulate_shock() - VAR Impulse Response.
+    
+    Args:
+        df: DataFrame com múltiplas séries (colunas)
+        shock_idx: Índice da coluna de choque
+        response_idx: Índice da coluna de resposta
+        periods: Horizonte de simulação
+        
+    Returns:
+        dict: { 'response': list, 'lag_order': int, 'periods': int }
+    """
+    if df.empty or df.shape[1] < 2:
+        return {'error': 'DataFrame must have at least 2 columns'}
+    
+    shock_col = df.columns[shock_idx]
+    response_col = df.columns[response_idx]
+    
+    return EconometricModels.simulate_shock(df, shock_col, response_col, periods)
+
+
+def rodar_garch(series: pd.Series) -> dict:
+    """
+    Wrapper para EconometricModels.measure_volatility_regime() - GARCH.
+    
+    Returns:
+        dict: { 'volatility': list, 'dates': list }
+    """
+    # Transforma série em retornos se ainda não for
+    if series.mean() > 1:  # Heurística: se média > 1, provavelmente não é retorno
+        series = series.pct_change().dropna() * 100
+    
+    vol = EconometricModels.measure_volatility_regime(series)
+    
+    if vol.empty:
+        return {'error': 'GARCH failed to converge'}
+    
+    return {
+        'volatility': vol.tolist(),
+        'dates': [d.strftime('%Y-%m-%d') for d in vol.index]
+    }
+
+
+def rodar_pca(df: pd.DataFrame) -> dict:
+    """
+    Wrapper para EconometricModels.generate_proprietary_index() - PCA.
+    
+    Returns:
+        dict: { 'index': list, 'dates': list }
+    """
+    pca_index = EconometricModels.generate_proprietary_index(df)
+    
+    if pca_index.empty:
+        return {'error': 'PCA failed - insufficient data'}
+    
+    return {
+        'index': pca_index.tolist(),
+        'dates': [d.strftime('%Y-%m-%d') for d in pca_index.index]
+    }
+
+
+def rodar_arima_forecast(series: pd.Series, periods: int = 12) -> dict:
+    """
+    Wrapper para ForecastingModels.generate_forecast_arima() - Previsão ARIMA.
+    
+    Returns:
+        dict: { 'forecast': list, 'lower': list, 'upper': list, 'dates': list }
+    """
+    result_df = ForecastingModels.generate_forecast_arima(series, periods)
+    
+    if 'error' in result_df.columns:
+        return {'error': result_df['error'].iloc[0]}
+    
+    return {
+        'forecast': result_df['forecast'].tolist(),
+        'lower': result_df['lower'].tolist(),
+        'upper': result_df['upper'].tolist(),
+        'dates': [d.strftime('%Y-%m-%d') for d in result_df.index]
+    }
+
+
+def rodar_backtest(series: pd.Series, model_type: str = 'arima', test_size: int = 12) -> dict:
+    """
+    Wrapper para ForecastingModels.run_backtest() - Validação Walk-Forward.
+    
+    Returns:
+        dict: { 'actual': list, 'predicted': list, 'rmse': float, 'mape': float, 'accuracy': float }
+    """
+    return ForecastingModels.run_backtest(series, model_type, test_size)
+
+
+def rodar_scenario(series: pd.Series, periods: int, shock_factor: float,
+                   shock_type: str, scenario_name: str, cumulative_mode: bool) -> dict:
+    """
+    Wrapper para ForecastingModels - Análise de Cenário.
+    
+    Returns:
+        dict com forecast base e cenário estressado
+    """
+    # Primeiro gera forecast base
+    base_forecast = ForecastingModels.generate_forecast_arima(series, periods)
+    
+    if 'error' in base_forecast.columns:
+        return {'error': base_forecast['error'].iloc[0]}
+    
+    # Aplica cenário estressado
+    result = ForecastingModels.apply_stress_scenario(
+        base_forecast,
+        shock_factor,
+        shock_type,
+        scenario_name
+    )
+    
+    # Converter para dict
+    output = {
+        'forecast': result['forecast'].tolist(),
+        'lower': result['lower'].tolist(),
+        'upper': result['upper'].tolist(),
+        f'forecast_{scenario_name}': result[f'forecast_{scenario_name}'].tolist(),
+        'dates': [d.strftime('%Y-%m-%d') for d in result.index]
+    }
+    
+    if cumulative_mode:
+        cumulative = ForecastingModels.calculate_cumulative_impact(
+            result['forecast'],
+            result[f'forecast_{scenario_name}']
+        )
+        if 'error' not in cumulative.columns:
+            output['cumulative_base'] = cumulative['cumulative_base'].tolist()
+            output['cumulative_stressed'] = cumulative['cumulative_stressed'].tolist()
+            output['spread_pp'] = cumulative['spread_pp'].tolist()
+    
+    return output

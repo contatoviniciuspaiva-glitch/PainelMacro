@@ -74,7 +74,7 @@ export const PortfolioSimulator: React.FC = () => {
     useEffect(() => {
         const loadAssets = async () => {
             try {
-                const res = await fetch(`${API_BASE}/api/stress-test/assets`);
+                const res = await fetch(`${API_BASE}/quant/stress-test/assets`);
                 const data = await res.json();
                 setAssetCategories(data);
             } catch (e) {
@@ -120,7 +120,7 @@ export const PortfolioSimulator: React.FC = () => {
         setError(null);
 
         try {
-            const res = await fetch(`${API_BASE}/api/stress-test`, {
+            const res = await fetch(`${API_BASE}/quant/stress-test`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

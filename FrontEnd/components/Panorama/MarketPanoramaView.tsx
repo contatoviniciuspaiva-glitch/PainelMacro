@@ -211,12 +211,12 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
         ],
         dxy: [
             getAssetData('DX-Y.NYB', 'DXY'),
-            getAssetData('EUR=X', 'EUR/USD'),
-            getAssetData('JPY=X', 'JPY/USD'),
-            getAssetData('GBP=X', 'GBP/USD'),
-            getAssetData('CAD=X', 'CAD/USD'),
-            getAssetData('SEK=X', 'SEK/USD'),
-            getAssetData('CHF=X', 'CHF/USD')
+            getAssetData('EUR=X', 'USD/EUR'),
+            getAssetData('JPY=X', 'USD/JPY'),
+            getAssetData('GBP=X', 'USD/GBP'),
+            getAssetData('CAD=X', 'USD/CAD'),
+            getAssetData('SEK=X', 'USD/SEK'),
+            getAssetData('CHF=X', 'USD/CHF')
         ],
         sectors: data?.blocks.us_setores.slice(0, 11) || [],
         br_rf: data?.blocks.br_rf || [],
@@ -230,11 +230,11 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
             getAssetData('USMV', 'Empresas de Baixa Vol')
         ],
         globalBench: [
-            getAssetData('ACWI', 'Mercados Globais'),
-            getAssetData('VEU', 'Mercados Globais EX. EUA'),
-            getAssetData('URTH', 'Mercados Desenvolvidos'),
-            getAssetData('EEM', 'Mercados Emergentes'),
-            getAssetData('EMXC', 'Mercados Emergentes EX. China')
+            getAssetData('ACWI', 'Merc. Globais'),
+            getAssetData('VEU', 'Merc. Globais EX. EUA'),
+            getAssetData('URTH', 'Merc. Desenvolvidos'),
+            getAssetData('EEM', 'Merc. Emergentes'),
+            getAssetData('EMXC', 'Merc.Emergentes EX. China')
         ],
         commodities: data?.blocks.commodities || []
     };
@@ -251,16 +251,18 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
         { label: 'IBOVESPA', asset: getAsset('^BVSP') },
         { label: 'SMALL CAPS', asset: getAsset('SMAL11') || getAsset('SMLL') },
         { label: 'IFIX (FIIs)', asset: getAsset('IFIX') },
+        { label: 'IBOVESPA HIGH BETA', asset: getAsset('IBHB.SA') },
+        { label: 'IBOVESPA LOW VOL', asset: getAsset('IBLV.SA') },
         { label: 'FINANCEIRO', asset: getAsset('IFNC') || getAsset('FIND11') },
         { label: 'MATERIAIS BÁSICOS', asset: getAsset('IMAT') || getAsset('MATB11') }
     ];
 
     const emergingFx = [
-        { label: 'BRL (REAL)', asset: getAsset('BRL=X') },
-        { label: 'MXN (PESO MEX)', asset: getAsset('MXN=X') || getAsset('USDMXN') },
-        { label: 'CNY (YUAN)', asset: getAsset('CNY=X') || getAsset('USDCNY') },
-        { label: 'AUD (DÓLAR AUS)', asset: getAsset('AUD=X') || getAsset('USDAUD') },
-        { label: 'ARS (PESO ARG)', asset: getAsset('ARS=X') || getAsset('USDARS') }
+        { label: 'USD/BRL (REAL)', asset: getAsset('BRL=X') },
+        { label: 'USD/MXN (PESO MEX)', asset: getAsset('MXN=X') || getAsset('USDMXN') },
+        { label: 'USD/CNY (YUAN)', asset: getAsset('CNY=X') || getAsset('USDCNY') },
+        { label: 'USD/AUD (DÓLAR AUS)', asset: getAsset('AUD=X') || getAsset('USDAUD') },
+        { label: 'USD/ARS (PESO ARG)', asset: getAsset('ARS=X') || getAsset('USDARS') }
     ];
 
     const commoditiesList = [
@@ -335,7 +337,7 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                             </div>
                         </div>
                         <div className="text-right border-l border-zinc-800 pl-4">
-                            <span className="text-[8px] text-zinc-600 font-black uppercase block">Curva de Juros</span>
+                            <span className="text-[8px] text-zinc-600 font-black uppercase block">Curva de Juros EUA</span>
                             <div className="flex items-center gap-2">
                                 <span className="text-[10px] font-mono font-bold text-emerald-500">0.64 pts</span>
                                 <span className="text-[8px] font-black uppercase text-zinc-500 border border-zinc-800 px-1 rounded">Normal</span>
@@ -423,8 +425,8 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
                                                 key={cat}
                                                 onClick={() => setActiveFilter(cat)}
                                                 className={`px-2 py-1 rounded text-[8px] font-bold uppercase tracking-wider border transition-colors whitespace-nowrap ${activeFilter === cat
-                                                        ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30'
-                                                        : 'bg-zinc-800 text-zinc-500 border-zinc-700 hover:text-zinc-300'
+                                                    ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30'
+                                                    : 'bg-zinc-800 text-zinc-500 border-zinc-700 hover:text-zinc-300'
                                                     }`}
                                             >
                                                 {cat}

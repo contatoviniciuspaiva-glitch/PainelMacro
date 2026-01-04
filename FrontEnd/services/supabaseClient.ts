@@ -33,8 +33,8 @@ import { createClient } from '@supabase/supabase-js';
 // Utilizando a URL e a KEY (Anon) fornecidas.
 // A string de conexão DB (postgresql://...) não é usada no frontend por segurança.
 
-const PROJECT_URL = 'https://mjxklvwlughpoatwyzhm.supabase.co';
-const PROJECT_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qeGtsdndsdWdocG9hdHd5emhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjYxNTkxNDAsImV4cCI6MjA4MTczNTE0MH0.u7TNUTgiaTVAhfoVcwJdWh6OcLGPpuUVZKw5a9DsoM8';
+const PROJECT_URL = 'https://xctfohainmpefvkqcyjm.supabase.co';
+const PROJECT_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjdGZvaGFpbm1wZWZ2a3FjeWptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc1MzM3OTksImV4cCI6MjA4MzEwOTc5OX0.xxhiYjSzn63gtauj4GJCwlJ-_8mUOeqb5trVLJeAIrA';
 
 // --- RESOLUÇÃO DE VARIÁVEIS DE AMBIENTE ---
 // Tenta ler do ambiente primeiro, mas usa as credenciais hardcoded como fallback garantido.

@@ -153,7 +153,7 @@ export const getMarketSummary = async (): Promise<MarketSummary | null> => {
             ].includes(a.ticker)),
             treasuries: allExtractedAssets.filter(a => (a.ticker.startsWith('^') || a.ticker.includes('US')) && (a.ticker.includes('VX') || a.ticker.includes('TNX') || a.ticker.includes('TYX') || a.ticker.includes('02Y') || a.ticker.includes('IRX') || a.ticker.includes('FVX'))),
             br_rf: allExtractedAssets.filter(a => a.ticker.includes('11.SA') && (a.ticker.startsWith('IMAB') || a.ticker.startsWith('IRFM') || a.ticker.startsWith('B5P2') || a.ticker.startsWith('FIXA'))),
-            br_setores: allExtractedAssets.filter(a => a.ticker.includes('11.SA') || a.ticker === 'IFIX.SA' || a.ticker.includes('FIND') || a.ticker.includes('MATB') || a.ticker.includes('SMAL')),
+            br_setores: allExtractedAssets.filter(a => a.ticker.includes('11.SA') || a.ticker === 'IFIX.SA' || a.ticker === 'IBHB.SA' || a.ticker === 'IBLV.SA' || a.ticker.includes('FIND') || a.ticker.includes('MATB') || a.ticker.includes('SMAL')),
             us_setores: allExtractedAssets.filter(a => ['XLK', 'XLE', 'XLF', 'XLRE', 'XLY', 'XLC', 'XLB', 'XLI', 'XLP', 'XLU', 'XLV'].some(s => a.ticker.includes(s))),
             comparativos: allExtractedAssets.filter(a => ['EEM', 'EMXC', 'VNQI', 'ACWI', 'VEU', 'URTH'].some(s => a.ticker === s)),
             fatores: allExtractedAssets.filter(a => ['VTV', 'VUG', 'USMV', 'MTUM', 'QUAL'].some(s => a.ticker === s)),

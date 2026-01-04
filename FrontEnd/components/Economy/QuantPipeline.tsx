@@ -818,22 +818,22 @@ export const QuantPipeline: React.FC = () => {
             {validationResult && (
                 <div className="space-y-4">
                     {/* Overall Status */}
-                    <div className={`p-5 rounded-lg border-2 ${validationResult.validation.overall_assessment.is_valid
+                    <div className={`p-5 rounded-lg border-2 ${validationResult.overall_assessment?.is_valid
                         ? 'bg-emerald-500/10 border-emerald-500/50'
                         : 'bg-rose-500/10 border-rose-500/50'
                         }`}>
                         <div className="flex items-center gap-3">
-                            {validationResult.validation.overall_assessment.is_valid
+                            {validationResult.overall_assessment?.is_valid
                                 ? <CheckCircle size={32} className="text-emerald-500" />
                                 : <AlertTriangle size={32} className="text-rose-500" />
                             }
                             <div>
                                 <h4 className="text-xl font-bold text-white">
-                                    {validationResult.validation.overall_assessment.status}
+                                    {validationResult.overall_assessment?.status}
                                 </h4>
-                                {validationResult.validation.overall_assessment.issues.length > 0 && (
+                                {validationResult.overall_assessment?.issues?.length > 0 && (
                                     <ul className="mt-2 text-sm text-rose-400">
-                                        {validationResult.validation.overall_assessment.issues.map((issue: string, idx: number) => (
+                                        {validationResult.overall_assessment.issues.map((issue: string, idx: number) => (
                                             <li key={idx}>• {issue}</li>
                                         ))}
                                     </ul>
@@ -852,7 +852,7 @@ export const QuantPipeline: React.FC = () => {
                             </h5>
                             <div className="h-32">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <ComposedChart data={validationResult.validation.residual_diagnostics.residuals_for_plot?.map((v: number, i: number) => ({ idx: i, val: v })) || []}>
+                                    <ComposedChart data={validationResult.residual_diagnostics?.residuals_for_plot?.map((v: number, i: number) => ({ idx: i, val: v })) || []}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="#333" />
                                         <XAxis dataKey="idx" hide />
                                         <YAxis stroke="#666" fontSize={9} />
@@ -871,7 +871,7 @@ export const QuantPipeline: React.FC = () => {
                             </h5>
                             <div className="h-32">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <ComposedChart data={validationResult.validation.normality_test.histogram_data?.map((v: number, i: number) => ({ idx: i, count: v })) || []}>
+                                    <ComposedChart data={validationResult.normality_test?.histogram_data?.map((v: number, i: number) => ({ idx: i, count: v })) || []}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="#333" />
                                         <XAxis dataKey="idx" hide />
                                         <YAxis stroke="#666" fontSize={9} />
@@ -880,8 +880,8 @@ export const QuantPipeline: React.FC = () => {
                                 </ResponsiveContainer>
                             </div>
                             <div className="mt-2 text-center">
-                                <span className={`text-[10px] font-bold ${validationResult.validation.normality_test.consensus_normal ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {validationResult.validation.normality_test.consensus_normal ? '✓ Normal' : '✗ Não Normal'}
+                                <span className={`text-[10px] font-bold ${validationResult.normality_test?.consensus_normal ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                    {validationResult.normality_test?.consensus_normal ? '✓ Normal' : '✗ Não Normal'}
                                 </span>
                             </div>
                         </div>
@@ -894,45 +894,51 @@ export const QuantPipeline: React.FC = () => {
                             </h5>
                             <div className="h-32">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <ComposedChart data={validationResult.validation.autocorrelation_test.acf_values?.map((v: number, i: number) => ({ lag: i, acf: v })) || []}>
+                                    <ComposedChart data={validationResult.autocorrelation_test?.acf_values?.map((v: number, i: number) => ({ lag: i, acf: v })) || []}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="#333" />
                                         <XAxis dataKey="lag" stroke="#666" fontSize={9} />
                                         <YAxis stroke="#666" fontSize={9} domain={[-1, 1]} />
-                                        <ReferenceLine y={validationResult.validation.autocorrelation_test.confidence_bound_95} stroke="#ef4444" strokeDasharray="5 5" />
-                                        <ReferenceLine y={-validationResult.validation.autocorrelation_test.confidence_bound_95} stroke="#ef4444" strokeDasharray="5 5" />
+                                        <ReferenceLine y={validationResult.autocorrelation_test?.confidence_bound_95 || 0} stroke="#ef4444" strokeDasharray="5 5" />
+                                        <ReferenceLine y={-(validationResult.autocorrelation_test?.confidence_bound_95 || 0)} stroke="#ef4444" strokeDasharray="5 5" />
                                         <Bar dataKey="acf" fill="#f59e0b" />
                                     </ComposedChart>
                                 </ResponsiveContainer>
                             </div>
                             <div className="mt-2 text-center">
-                                <span className={`text-[10px] font-bold ${!validationResult.validation.autocorrelation_test.has_autocorrelation ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                    {!validationResult.validation.autocorrelation_test.has_autocorrelation ? '✓ Ruído Branco' : '✗ Autocorrelação'}
+                                <span className={`text-[10px] font-bold ${!validationResult.autocorrelation_test?.has_autocorrelation ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                    {!validationResult.autocorrelation_test?.has_autocorrelation ? '✓ Ruído Branco' : '✗ Autocorrelação'}
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Backtest Metrics */}
+                    {/* Model Info */}
                     <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
-                        <h5 className="text-xs font-bold text-zinc-400 mb-4">Backtesting Out-of-Sample</h5>
-                        <div className="grid grid-cols-3 gap-4 text-center">
+                        <h5 className="text-xs font-bold text-zinc-400 mb-4">Informações do Modelo</h5>
+                        <div className="grid grid-cols-4 gap-4 text-center">
                             <div>
-                                <div className="text-2xl font-mono font-bold text-white">
-                                    {validationResult.backtest.rmse?.toFixed(3)}
+                                <div className="text-lg font-mono font-bold text-white">
+                                    {validationResult.model_info?.order ? `(${validationResult.model_info.order.join(',')})` : 'N/A'}
                                 </div>
-                                <div className="text-[10px] text-zinc-500">RMSE</div>
+                                <div className="text-[10px] text-zinc-500">Ordem ARIMA</div>
                             </div>
                             <div>
-                                <div className="text-2xl font-mono font-bold text-white">
-                                    {validationResult.backtest.mape?.toFixed(1)}%
+                                <div className="text-lg font-mono font-bold text-white">
+                                    {validationResult.model_info?.aic?.toFixed(1) || 'N/A'}
                                 </div>
-                                <div className="text-[10px] text-zinc-500">MAPE</div>
+                                <div className="text-[10px] text-zinc-500">AIC</div>
                             </div>
                             <div>
-                                <div className={`text-2xl font-mono font-bold ${validationResult.backtest.accuracy >= 80 ? 'text-emerald-400' : validationResult.backtest.accuracy >= 60 ? 'text-amber-400' : 'text-rose-400'}`}>
-                                    {validationResult.backtest.accuracy?.toFixed(0)}%
+                                <div className="text-lg font-mono font-bold text-white">
+                                    {validationResult.model_info?.bic?.toFixed(1) || 'N/A'}
                                 </div>
-                                <div className="text-[10px] text-zinc-500">Acurácia</div>
+                                <div className="text-[10px] text-zinc-500">BIC</div>
+                            </div>
+                            <div>
+                                <div className="text-lg font-mono font-bold text-emerald-400">
+                                    {validationResult.model_info?.n_train || 'N/A'}
+                                </div>
+                                <div className="text-[10px] text-zinc-500">Obs. Treino</div>
                             </div>
                         </div>
                     </div>

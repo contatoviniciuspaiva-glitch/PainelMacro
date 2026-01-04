@@ -13,12 +13,32 @@ from sqlalchemy import text
 from fastapi import HTTPException
 
 from config.database import engine
+from shared.cache import daily_cache
+
+@daily_cache
+def _cached_fetch_series(code: int) -> dict:
+    """Busca série do banco e retorna como dict (cacheado até 06:00)."""
+    if not engine:
+        return {}
+    try:
+        query = text("SELECT date, value FROM economic_data WHERE series_code = :code ORDER BY date ASC")
+        with engine.connect() as conn:
+            df = pd.read_sql(query, conn, params={"code": code})
+        if df.empty:
+            return {}
+        df['date'] = pd.to_datetime(df['date'])
+        return df.to_dict(orient='list')
+    except Exception as e:
+        print(f"[ERROR] _cached_fetch_series({code}): {e}")
+        return {}
+
 
 
 class BrazilEconomyService:
     """Serviço para operações de economia do Brasil."""
     
     @staticmethod
+    @daily_cache
     def get_indicadores(
         code: int = None,
         periodo: str = "all",
@@ -27,6 +47,10 @@ class BrazilEconomyService:
         agrupamento: str = None
     ) -> dict:
         """Retorna indicadores econômicos do Brasil."""
+        
+        # Se todos os parâmetros forem padrão, cacheia. 
+        # Se houver filtro de data específico, talvez não deva cachear ou cachear com chave completa.
+        # caching.daily_cache já usa *args e **kwargs para chave.
         
         if not engine:
             return {"status": "error", "message": "Conexão SQL não configurada."}
@@ -50,14 +74,13 @@ class BrazilEconomyService:
                 }
             
             # --- MODO GRÁFICO ---
+            # Nota: series_metadata tem schema diferente no banco, buscando apenas de economic_data
             query = text("""
-                SELECT e.date, e.value, e.mom, e.yoy, e.acum_12m, e.ytd, 
-                       e.three_month_annualized, e.six_month_annualized,
-                       m.unit, m.display_name, m.category
-                FROM economic_data e
-                JOIN series_metadata m ON e.series_code = m.series_code
-                WHERE e.series_code = :code 
-                ORDER BY e.date ASC
+                SELECT date, value, mom, yoy, acum_12m,
+                       three_month_annualized, six_month_annualized
+                FROM economic_data 
+                WHERE series_code = :code 
+                ORDER BY date ASC
             """)
             
             with engine.connect() as conn:
@@ -90,19 +113,22 @@ class BrazilEconomyService:
             # --- AGRUPAMENTO ---
             if agrupamento and agrupamento != 'M':
                 df.set_index('date', inplace=True)
-                is_rate = 'percent' in str(df['unit'].iloc[0] or '').lower()
-                agg_method = 'mean' if is_rate else 'last'
+                # Usar 'last' como método padrão para agregação
+                agg_method = 'last'
                 
-                df = df.resample(agrupamento).agg({
+                agg_dict = {
                     'value': agg_method,
                     'mom': 'sum',
                     'yoy': 'last',
                     'acum_12m': 'last',
-                    'ytd': 'last',
-                    'unit': 'first',
-                    'display_name': 'first',
-                    'category': 'first'
-                }).dropna(subset=['value']).reset_index()
+                }
+                # Adicionar colunas opcionais se existirem
+                if 'three_month_annualized' in df.columns:
+                    agg_dict['three_month_annualized'] = 'last'
+                if 'six_month_annualized' in df.columns:
+                    agg_dict['six_month_annualized'] = 'last'
+                    
+                df = df.resample(agrupamento).agg(agg_dict).dropna(subset=['value']).reset_index()
             
             # --- PREPARAR JSON ---
             df = df.replace({pd.NA: None, float('nan'): None})
@@ -117,6 +143,26 @@ class BrazilEconomyService:
         except Exception as e:
             print(f"[ERROR] Get indicadores: {e}")
             return {"status": "error", "message": str(e)}
+
+    @staticmethod
+    def get_series_pandas(code: int) -> pd.Series:
+        """
+        Retorna uma pd.Series (DateIndex) com os valores do indicador.
+        Uso interno para cálculos (ex: MarketSignalEngine).
+        """
+        data = _cached_fetch_series(code)
+        
+        if not data:
+            return pd.Series(dtype=float)
+            
+        try:
+            df = pd.DataFrame(data)
+            df['date'] = pd.to_datetime(df['date'])
+            df.set_index('date', inplace=True)
+            return df['value'].astype(float)
+        except Exception as e:
+            print(f"[ERROR] get_series_pandas convert: {e}")
+            return pd.Series(dtype=float)
     
     @staticmethod
     def get_recessoes() -> dict:
@@ -140,7 +186,7 @@ class BrazilEconomyService:
     def force_update() -> dict:
         """Força execução do ETL."""
         try:
-            from etl_master import run_etl
+            from domains.economy.brazil.etl_master import run_etl
             print("[INFO] Iniciando atualização manual do ETL Master...")
             run_etl()
             return {"status": "sucesso", "mensagem": "Dados econômicos atualizados!"}

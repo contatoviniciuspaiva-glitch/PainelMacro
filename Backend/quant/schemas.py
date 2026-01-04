@@ -123,3 +123,17 @@ class SanitizeRequest(BaseModel):
     deflate: bool = True
     deseasonalize: bool = True
     treat_covid: bool = True
+
+
+# --- STRESS TESTING ---
+class StressTestItem(BaseModel):
+    """Um ativo no portfolio para stress test."""
+    asset_type: str
+    value: float
+    name: Optional[str] = None
+
+
+class StressTestRequest(BaseModel):
+    """Request para executar stress test na carteira."""
+    portfolio: List[StressTestItem]
+    shocks: dict  # {selic: 2, dolar: 10, pib: -1, inflacao: 0.5}

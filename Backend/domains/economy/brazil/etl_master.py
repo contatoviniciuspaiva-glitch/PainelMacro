@@ -60,7 +60,7 @@ from datetime import datetime, timedelta
 
 # Contrato Matemático (Classificação ABC de Indicadores)
 try:
-    from contrato_matematico import (
+    from domains.economy.brazil.contrato_matematico import (
         GRUPO_A_FLUXOS, 
         GRUPO_B_TAXAS, 
         GRUPO_C_ESTOQUES,
@@ -158,6 +158,10 @@ CODIGOS_FLUXOS_FINANCEIROS = [
     # Investimento Direto no Exterior
     22885,  # Investimento Direto no Exterior (USD milhões)
     
+    # Exportações e Importações (Serviços e Bens) - Moved from Stocks to Flows
+    22720,  # Exportações de Serviços (USD)
+    22721,  # Importações de Serviços (USD)
+    
     # Resultado Primário (R$ milhões) - já tratado separadamente como CODIGO_RES_PRIMARIO_BRL
 ]
 
@@ -177,8 +181,7 @@ CODIGOS_EXTERNO_JA_ACUMULADOS = [
 
 # GRUPO C - ESTOQUES/RATIOS (MoM + YoY, SEM Acum12M)
 CODIGOS_ESTOQUES_EXTERNO = [
-    22720,  # Exportações de Bens (USD milhões) - valor mensal
-    22721,  # Importações de Bens (USD milhões) - valor mensal
+    # 22720 e 22721 movidos para Fluxos Financeiros (12m Accum)
     23079,  # Transações Correntes / PIB (%)
     23080,  # Resultado Primário / PIB (%)
 ]
@@ -282,10 +285,16 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['acum_12m'] = None  # PROIBIDO para estoques!
 
     elif series_code == CODIGO_CAGED:
+        # CAGED (Fluxo/Saldo)
+        # Value = Stock. MoM = Diff(Stock) / 1000 = Saldo em Milhares
         df['mom'] = df['value'].diff(1) / 1000
-        df['acum_3m'] = df['value'].rolling(3).mean()
-        df['yoy'] = df['value'].pct_change(12)
+        df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None
+        
+        # Annualized based on FLOW (Saldo)
+        # Saldo Médio Mensal (Milhares) * 12 = Pace Anual (Milhares)
+        df['three_month_annualized'] = df['mom'].rolling(3).mean() * 12
+        df['six_month_annualized'] = df['mom'].rolling(6).mean() * 12
 
     elif series_code in CODIGOS_RENDA:
         df['mom'] = df['value'].pct_change(1)
@@ -313,8 +322,11 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['acum_12m'] = df['value'].rolling(window=12, min_periods=12).sum()
 
     elif series_code == CODIGO_RES_PRIMARIO_PIB:
+        # User requested MoM and YoY (03/01)
         df['value'] = df['value'] * -1
-        df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None
 
     # -------------------------------------------------------------------------
     # E. AGREGADOS MONETÁRIOS
@@ -358,11 +370,11 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None  # PROIBIDO para estoques!
     
-    # RESERVAS INTERNACIONAIS - APENAS YoY (sem MoM, sem Acum12M)
+    # RESERVAS INTERNACIONAIS - Agora com MoM e YoY
     elif series_code == CODIGO_RESERVAS:
-        df['mom'] = None  # Não calcular MoM para reservas
-        df['yoy'] = df['value'].pct_change(12) * 100  # Apenas YoY permitido
-        df['gap_hist'] = df['value'].diff(1)  # Variação absoluta para referência
+        df['mom'] = df['value'].pct_change(1) * 100  # MoM ativado
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['gap_hist'] = df['value'].diff(1)
         df['acum_12m'] = None  # Não acumular estoque
 
     # -------------------------------------------------------------------------
@@ -422,13 +434,6 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
 
     # GRUPO B: VOLUME / FLUXO (Média Aritmética)
     # IDs: CAGED (28763)
-    elif (series_code == CODIGO_CAGED):
-        # 3M Anualizado: Média(3m) * 12
-        df['three_month_annualized'] = df['value'].rolling(3).mean() * 12
-        
-        # 6M Anualizado: Média(6m) * 12
-        df['six_month_annualized'] = df['value'].rolling(6).mean() * 12
-
     return df
 
 
@@ -824,20 +829,25 @@ def run_etl():
                 df_calc = df_calc.where(pd.notnull(df_calc), None)
 
                 # --- INSERT ROBUSTO (DADOS ORIGINAIS) ---
-                cols_possiveis = ['mom', 'yoy', 'acum_12m', 'acum_3m', 'acum_6m', 'saar_3m', 'gap_hist']
+                # --- INSERT ROBUSTO (DADOS ORIGINAIS) ---
+                cols_possiveis = ['mom', 'yoy', 'acum_12m', 'acum_3m', 'acum_6m', 'three_month_annualized', 'six_month_annualized', 'gap_hist']
                 
                 for _, dados in df_calc.iterrows():
                     vals = [dados['date'], codigo, dados['value']]
+                    # Use get to avoid errors if column missing in df
                     extras = [dados.get(c) for c in cols_possiveis]
                     
                     query = """
                         INSERT INTO economic_data 
-                        (date, series_code, value, mom, yoy, acum_12m, acum_3m, acum_6m, saar_3m, gap_hist)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        (date, series_code, value, mom, yoy, acum_12m, acum_3m, acum_6m, three_month_annualized, six_month_annualized, gap_hist)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT (series_code, date) DO UPDATE SET 
                         value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy, 
                         acum_12m=EXCLUDED.acum_12m, acum_3m=EXCLUDED.acum_3m, 
-                        acum_6m=EXCLUDED.acum_6m, saar_3m=EXCLUDED.saar_3m, gap_hist=EXCLUDED.gap_hist;
+                        acum_6m=EXCLUDED.acum_6m, 
+                        three_month_annualized=EXCLUDED.three_month_annualized,
+                        six_month_annualized=EXCLUDED.six_month_annualized,
+                        gap_hist=EXCLUDED.gap_hist;
                     """
                     cur.execute(query, vals + extras)
                 

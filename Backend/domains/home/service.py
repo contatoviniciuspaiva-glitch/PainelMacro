@@ -81,26 +81,19 @@ class HomeService:
     
     @staticmethod
     def get_market_data() -> dict:
-        """Retorna dados de mercado com cache de 30 segundos."""
-        # Usa cache se ainda válido
-        if cache.market_data and (time.time() - cache.market_last_update < 30):
-            return cache.market_data
-        
-        # Tenta buscar novos dados
+        """Retorna dados de mercado (instantâneo do coletor em background)."""
         try:
-            from coletor_diario import fetch_market_data
+            from domains.terminal.coletor_diario import cache as collector_cache
+            
+            # Se o coletor tem dados, retorna imediatamente (0ms latency)
+            if collector_cache.market_data:
+                return collector_cache.market_data
+                
+            # Se vazio (boot), tenta forçar uma atualização ou espera
+            from domains.terminal.coletor_diario import fetch_market_data
             data = fetch_market_data()
+            return data if data else {}
+            
         except Exception as e:
-            print(f"[ERROR] Fetch market data: {e}")
-            data = None
-        
-        if data:
-            cache.market_data = data
-            cache.market_last_update = time.time()
-            return data
-        
-        # Fallback para cache antigo
-        if cache.market_data:
-            return cache.market_data
-        
-        raise HTTPException(status_code=503, detail="Dados de mercado indisponíveis")
+            print(f"[ERROR] Market Data: {e}")
+            return {}

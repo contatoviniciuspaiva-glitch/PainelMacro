@@ -36,7 +36,7 @@ class CalendarService:
     def update_calendar() -> None:
         """Atualiza o cache do calendário econômico."""
         try:
-            from coletor_investing import fetch_investing_calendar
+            from domains.calendar.coletor_investing import fetch_investing_calendar
             data = fetch_investing_calendar()
             
             if data:

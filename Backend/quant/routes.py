@@ -27,7 +27,7 @@ from quant.schemas import (
     CointegrationRequest, VECMRequest, VARDiffRequest,
     LocalProjectionsRequest, PassThroughRequest, MarkovSwitchingRequest,
     ValidationRequest, ResidualDiagnosticsRequest,
-    InsightRequest, SanitizeRequest
+    InsightRequest, SanitizeRequest, StressTestRequest
 )
 from quant.service import QuantService
 
@@ -162,9 +162,9 @@ def api_quant_markov_switching(req: MarkovSwitchingRequest):
 # PIPELINE PHASE 4: Validation Auditor
 # ==============================================================================
 @router.post("/validate")
-async def api_quant_validate(req: ValidationRequest):
+def api_quant_validate(req: ValidationRequest):
     """Phase 4: Validação Completa do Modelo."""
-    return await QuantService.validate(
+    return QuantService.validate(
         req.code, req.model_type, req.test_size, req.view_mode
     )
 
@@ -205,3 +205,19 @@ def api_sanitize(req: SanitizeRequest):
     return QuantService.sanitize_data(
         req.code, req.deflate, req.deseasonalize, req.treat_covid
     )
+
+
+# ==============================================================================
+# STRESS TESTING (Efeito no Bolso)
+# ==============================================================================
+@router.get("/stress-test/assets")
+def api_stress_test_assets():
+    """Lista ativos disponíveis para stress test, organizados por categoria."""
+    return QuantService.get_stress_test_assets()
+
+
+@router.post("/stress-test")
+def api_stress_test(req: StressTestRequest):
+    """Executa stress test completo na carteira. Retorna impacto em R$ por ativo."""
+    portfolio = [item.dict() for item in req.portfolio]
+    return QuantService.run_stress_test(portfolio, req.shocks)

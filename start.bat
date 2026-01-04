@@ -1,16 +1,39 @@
 @echo off
-echo Iniciando Painel Macro...
+TITLE Painel Macro Launcher
+color 0A
 
-:: Inicia o Backend em uma nova janela
-echo Iniciando Backend...
-start "Backend API" cmd /k "cd Backend && "C:\Users\conta\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\python.exe" app.py"
+echo ===================================================
+echo       INICIANDO PAINEL MACRO (SAFE MODE)
+echo ===================================================
+echo.
 
-:: Aguarda alguns segundos para o backend subir
-timeout /t 5
+:: 1. LIMPEZA DE PROCESSOS ANTIGOS
+echo [1/4] Limpando processos antigos (Python/Node)...
+powershell -Command "Get-Process | Where-Object {$_.ProcessName -like '*python*' -or $_.ProcessName -like '*node*'} | Stop-Process -Force -ErrorAction SilentlyContinue"
+echo [OK] Processos limpos.
 
-:: Inicia o Frontend em uma nova janela
-echo Iniciando Frontend...
-start "Frontend App" cmd /k "cd FrontEnd && npm run dev"
+:: 2. VERIFICACAO DE PORTA
+echo [2/4] Verificando porta 10000...
+powershell -Command "if (Get-NetTCPConnection -LocalPort 10000 -ErrorAction SilentlyContinue) { Write-Host 'Forcando liberacao da porta 10000...' -ForegroundColor Yellow; Get-NetTCPConnection -LocalPort 10000 | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force } }"
+echo [OK] Porta 10000 livre.
 
-echo Tudo pronto! Backend rodando na porta 10000 e Frontend iniciando...
+:: 3. INICIANDO BACKEND
+echo [3/4] Iniciando Servidor Backend...
+echo    - O Backend ira carregar o Cache automaticamente.
+echo    - Aguarde a mensagem "[CACHE] Aquecimento CONCLUIDO" na janela do backend.
+start "PainelMacro BACKEND" cmd /k "cd Backend && py -3.12 main.py"
+
+:: 4. INICIANDO FRONTEND
+echo [4/4] Iniciando Interface Frontend...
+timeout /t 5 >nul
+start "PainelMacro FRONTEND" cmd /k "cd FrontEnd && npm run dev"
+
+echo.
+echo ===================================================
+echo       SISTEMA INICIADO COM SUCESSO!
+echo ===================================================
+echo.
+echo Mantenha as janelas abertas.
+echo Acessar em: http://localhost:5173
+echo.
 pause

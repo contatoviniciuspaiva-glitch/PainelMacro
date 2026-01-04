@@ -121,10 +121,11 @@ export const EconometricLab: React.FC = () => {
         try {
             const data = await runHPFilter(hpCode, hpLambda);
             // Transform for chart: {date, cycle, trend}
-            const chartData = Object.keys(data.cycle).map(date => ({
+            // API returns {cycle: [], trend: [], dates: []}
+            const chartData = data.dates.map((date: string, i: number) => ({
                 date,
-                cycle: data.cycle[date],
-                trend: data.trend[date]
+                cycle: data.cycle[i],
+                trend: data.trend[i]
             }));
             setHpResult(chartData);
         } catch (e: any) {
@@ -154,10 +155,11 @@ export const EconometricLab: React.FC = () => {
         setError(null);
         try {
             const data = await runGARCH(garchCode);
-            // Transform: {date, vol}
-            const chartData = Object.keys(data).map(date => ({
+            // Transform: {date, volatility}
+            // API returns {volatility: [], dates: []}
+            const chartData = data.dates.map((date: string, i: number) => ({
                 date,
-                volatility: data[date]
+                volatility: data.volatility[i]
             }));
             setGarchResult(chartData);
 
@@ -212,10 +214,16 @@ export const EconometricLab: React.FC = () => {
             if (!res.ok) throw new Error(await res.text());
             const data = await res.json();
 
-            // Transform {date: val} to array
-            const chartData = Object.keys(data).map(date => ({
+            // Check for error response from API
+            if (data.error) {
+                throw new Error(data.error);
+            }
+
+            // Transform {index: [], dates: []} to array
+            // API returns {index: [], dates: []}
+            const chartData = data.dates.map((date: string, i: number) => ({
                 date,
-                value: data[date]
+                value: data.index[i]
             }));
             setPcaResult(chartData);
         } catch (e: any) {

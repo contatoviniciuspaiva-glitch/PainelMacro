@@ -391,3 +391,25 @@ class MarketSignalEngine:
                 'red_count': red_count
             }
         }
+
+
+from shared.cache import daily_cache
+
+@daily_cache
+def _cached_sinais(market_engine_class, service_class) -> Dict[str, Any]:
+    """Helper cacheado para sinais."""
+    def get_series_adapter(code: int) -> pd.Series:
+        return service_class.get_series_pandas(code)
+    
+    engine = market_engine_class(get_series_adapter)
+    return engine.get_summary()
+
+@daily_cache
+def gerar_sinais_mercado() -> Dict[str, Any]:
+    """
+    Entrypoint para a rota de API.
+    Instancia o motor com o coletor de dados real e retorna o resumo.
+    Dados cacheados até as 06:00 AM.
+    """
+    from domains.economy.brazil.service import BrazilEconomyService
+    return _cached_sinais(MarketSignalEngine, BrazilEconomyService)

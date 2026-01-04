@@ -954,7 +954,7 @@ class ValidationAuditor:
                 "max": float(np.max(resid_values)),
                 "skewness": float(pd.Series(resid_values).skew()),
                 "kurtosis": float(pd.Series(resid_values).kurtosis()),
-                "is_mean_zero": abs(np.mean(resid_values)) < 0.1 * np.std(resid_values),
+                "is_mean_zero": bool(abs(np.mean(resid_values)) < 0.1 * np.std(resid_values)),
                 "residuals_for_plot": resid_values.tolist()[-100:],  # Last 100 for plotting
                 "tooltip": ValidationAuditor.TOOLTIPS["residuals"]
             }
@@ -986,7 +986,7 @@ class ValidationAuditor:
                 sw_stat, sw_pvalue = None, None
             
             # Decision
-            is_normal = jb_pvalue >= 0.05
+            is_normal = bool(jb_pvalue >= 0.05)
             
             return {
                 "jarque_bera": {
@@ -999,7 +999,7 @@ class ValidationAuditor:
                     "p_value": float(sw_pvalue) if sw_pvalue else None,
                     "is_normal": bool(sw_pvalue >= 0.05) if sw_pvalue else None
                 },
-                "consensus_normal": is_normal,
+                "consensus_normal": bool(is_normal),
                 "histogram_data": np.histogram(clean_residuals, bins=20)[0].tolist(),
                 "histogram_edges": np.histogram(clean_residuals, bins=20)[1].tolist(),
                 "tooltip": ValidationAuditor.TOOLTIPS["normality"]
@@ -1039,11 +1039,11 @@ class ValidationAuditor:
                     "statistics": lb_result['lb_stat'].tolist(),
                     "p_values": lb_result['lb_pvalue'].tolist()
                 },
-                "has_autocorrelation": has_autocorrelation,
+                "has_autocorrelation": bool(has_autocorrelation),
                 "significant_lags": significant_lags.index.tolist() if has_autocorrelation else [],
                 "acf_values": acf_values.tolist(),
                 "acf_lags": list(range(len(acf_values))),
-                "confidence_bound_95": 1.96 / np.sqrt(len(clean_residuals)),
+                "confidence_bound_95": float(1.96 / np.sqrt(len(clean_residuals))),
                 "tooltip": ValidationAuditor.TOOLTIPS["ljung_box"]
             }
             

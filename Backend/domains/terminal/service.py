@@ -12,72 +12,44 @@ from fastapi import HTTPException
 import time
 
 
-class Cache:
-    """Cache em memória para dados frequentes."""
-    fed_data = None
-    fed_last_update = 0
-    news_data = None
-    news_last_update = 0
-
-
-cache = Cache()
-
+from shared.cache import ttl_cache
 
 class TerminalService:
     """Serviço para operações do terminal de mercado."""
     
     @staticmethod
+    @ttl_cache(minutes=60) # Radar FED: Cache de 1 hora
     def get_fed_data() -> dict:
-        """Retorna dados do Fed com cache de 5 minutos."""
-        if cache.fed_data and (time.time() - cache.fed_last_update < 300):
-            return cache.fed_data
-        
+        """Retorna dados do Fed."""
         try:
-            from coletor_diario import get_fed_radar_logic
+            from domains.terminal.coletor_diario import get_fed_radar_logic
             data = get_fed_radar_logic()
+            if not data:
+                raise ValueError("Dados vazios")
+            return data
         except Exception as e:
             print(f"[ERROR] Fed data: {e}")
-            data = None
-        
-        if data:
-            cache.fed_data = data
-            cache.fed_last_update = time.time()
-            return data
-        
-        if cache.fed_data:
-            return cache.fed_data
-        
-        raise HTTPException(status_code=503, detail="Dados do FED indisponíveis")
+            return None # Retorna None para não cachear erro (ou cachear, depende da logica)
     
     @staticmethod
+    @ttl_cache(minutes=5) # Noticias: Cache de 5 minutos
     def get_news() -> list:
-        """Retorna notícias de mercado com cache de 2 minutos."""
-        if cache.news_data and (time.time() - cache.news_last_update < 120):
-            return cache.news_data
-        
+        """Retorna notícias de mercado."""
         try:
-            from coletor_diario import get_news_radar_logic
+            from domains.terminal.coletor_diario import get_news_radar_logic
             news = get_news_radar_logic()
+            return news if news else []
         except Exception as e:
             print(f"[ERROR] News: {e}")
-            news = None
-        
-        if news and len(news) > 0:
-            cache.news_data = news
-            cache.news_last_update = time.time()
-            return news
-        
-        if cache.news_data:
-            return cache.news_data
-        
-        return []
+            return []
     
     @staticmethod
     def get_market_signals() -> dict:
         """Retorna sinais de mercado (Traffic Lights)."""
         try:
-            from sinais_mercado import gerar_sinais_mercado
+            from domains.terminal.sinais_mercado import gerar_sinais_mercado
             return gerar_sinais_mercado()
         except Exception as e:
             print(f"[ERROR] Market signals: {e}")
             return {"error": str(e)}
+

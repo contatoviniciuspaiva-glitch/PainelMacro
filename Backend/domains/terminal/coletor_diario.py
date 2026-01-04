@@ -147,7 +147,7 @@ TICKERS_CONFIG = {
     "VIX": "^VIX", "MOVE": "^MOVE"
   },
   "misc": {
-    "IBOV (Misc)": "^BVSP", "IFIX": "IFIX.SA", "BoVespa HIGH BETA": "HIGH11.SA", "Bovespa Low Vol.": "LVOL11.SA"
+    "IBOV (Misc)": "^BVSP", "IFIX": "IFIX.SA", "BoVespa HIGH BETA": "IBHB.SA", "Bovespa Low Vol.": "IBLV.SA"
   },
    "Asia & Europa": {
     "EuroNext": "ESG1N.AS",
@@ -346,12 +346,34 @@ def fetch_market_data():
 # ==============================================================================
 
 def get_ffer_rate():
+    """
+    Retorna a taxa EFFR (Effective Fed Funds Rate).
+    Tenta FRED API -> Tenta Yahoo Finance (Implícito em ZQ=F) -> Falha (None)
+    """
+    # 1. Tenta FRED
     try:
-        url = f"https://api.stlouisfed.org/fred/series/observations?series_id={FRED_EFFR_SERIES}&api_key={FRED_API_KEY}&file_type=json&sort_order=desc&limit=1"
-        r = requests.get(url, timeout=5)
-        if r.status_code == 200: return float(r.json()['observations'][0]['value'])
+        if FRED_API_KEY and FRED_API_KEY != "SUA_CHAVE_AQUI":
+            url = f"https://api.stlouisfed.org/fred/series/observations?series_id={FRED_EFFR_SERIES}&api_key={FRED_API_KEY}&file_type=json&sort_order=desc&limit=1"
+            r = requests.get(url, timeout=5)
+            if r.status_code == 200: 
+                return float(r.json()['observations'][0]['value'])
     except: pass
-    return 4.50
+    
+    # 2. Tenta Yahoo Finance (ZQ=F -> Futuro de 30 dias do Fed Funds)
+    # Rate = 100 - Price
+    try:
+        zq_data = get_ticker_data_direct("ZQ=F")
+        if zq_data and zq_data['price']:
+            implied_rate = 100 - zq_data['price']
+            # Garante float positivo e razoável
+            if 0 <= implied_rate < 20: 
+                return float(implied_rate)
+    except: pass
+    
+    # 3. Falha Total 
+    # Usuário solicitou explicitamente NÃO ter fallback fixo
+    logger.error("Falha ao obter Taxa FED (FRED e Yahoo). Retornando Erro.")
+    return None 
 
 def get_fed_radar_logic():
     try:
@@ -362,6 +384,16 @@ def get_fed_radar_logic():
         ticker_zq = f"ZQZ{suffix_ano}.CBT"
      
         usintr = get_ffer_rate()
+        
+        # Se falhou em pegar a taxa, aborta com erro visual
+        if usintr is None:
+            return {
+                "sucesso": False, 
+                "sinal": "Erro", 
+                "tarja_sinal": "Dados Indisponíveis",
+                "msg_erro": "Falha na conexão com FED/Yahoo"
+            }
+
         zq_data = get_ticker_data_direct(ticker_zq)
         esperada = usintr
         if zq_data and zq_data['price'] > 0:
@@ -575,11 +607,11 @@ def initialize_updater():
     """Inicia o agendador e roda a primeira carga de dados."""
     scheduler = BackgroundScheduler()
     
-    # Mercado a cada 1 minuto
-    scheduler.add_job(update_market_only, 'interval', minutes=1)
+    # Mercado a cada 30 segundos (YFinance)
+    scheduler.add_job(update_market_only, 'interval', seconds=30)
     
-    # Noticias e Fed a cada 10 minutos (para economizar recursos/API)
-    scheduler.add_job(update_news_and_fed, 'interval', minutes=10)
+    # Noticias e Fed a cada 5 minutos
+    scheduler.add_job(update_news_and_fed, 'interval', minutes=5)
     
     scheduler.start()
     atexit.register(lambda: scheduler.shutdown())
