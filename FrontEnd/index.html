@@ -159,6 +159,59 @@
     .react-grid-item:hover .react-resizable-handle::after {
       border-color: #10b981;
     }
+
+    /* ========================================
+       CONTENT PROTECTION - Anti-Copy System
+       ======================================== */
+
+    /* Protected tables and data content */
+    .protected-content,
+    .protected-table,
+    table.protected,
+    [data-protected="true"] {
+      -webkit-user-select: none !important;
+      -moz-user-select: none !important;
+      -ms-user-select: none !important;
+      user-select: none !important;
+      -webkit-touch-callout: none !important;
+    }
+
+    /* Prevent image dragging */
+    img.protected,
+    .protected-content img {
+      -webkit-user-drag: none !important;
+      -khtml-user-drag: none !important;
+      -moz-user-drag: none !important;
+      -o-user-drag: none !important;
+      user-drag: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Premium content blur overlay for free users */
+    .premium-blur {
+      filter: blur(8px);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .premium-blur-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.7);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    /* Disable text selection on protected areas via highlight */
+    .protected-content::selection,
+    .protected-table::selection,
+    .protected-content *::selection {
+      background: transparent !important;
+      color: inherit !important;
+    }
   </style>
 
   <link rel="stylesheet" href="/index.css">

@@ -351,3 +351,180 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             print(log_entry)
         
         return response
+
+
+# =============================================================================
+# 8. PREMIUM CONTENT PROTECTION
+# =============================================================================
+
+class PremiumContentFilter:
+    """
+    Filtro de conteúdo para usuários PRO vs Grátis.
+    
+    USO:
+    ----
+    data = PremiumContentFilter.filter_response(data, is_pro=user.is_pro)
+    
+    REGRAS:
+    -------
+    - Usuários PRO: Recebem todos os dados
+    - Usuários Grátis: Recebem preview limitado ou nenhum dado
+    """
+    
+    # Número máximo de registros para usuários gratuitos
+    FREE_TIER_LIMIT = 12  # Últimos 12 meses apenas
+    
+    # Campos que devem ser ocultados para usuários gratuitos
+    PREMIUM_FIELDS = [
+        "three_month_annualized",
+        "six_month_annualized", 
+        "gap_hist",
+        "z_score_3m",
+        "saar_3m",
+    ]
+    
+    @staticmethod
+    def filter_response(data: dict, is_pro: bool = False) -> dict:
+        """
+        Filtra resposta da API baseado no status do usuário.
+        
+        Args:
+            data: Resposta original da API
+            is_pro: Se o usuário é assinante PRO
+            
+        Returns:
+            dict: Dados filtrados (ou completos se PRO)
+        """
+        if is_pro:
+            return data
+        
+        # Se não é PRO, aplica filtros
+        if "data" in data and isinstance(data["data"], list):
+            original_count = len(data["data"])
+            
+            # Limita quantidade de registros
+            if original_count > PremiumContentFilter.FREE_TIER_LIMIT:
+                data["data"] = data["data"][-PremiumContentFilter.FREE_TIER_LIMIT:]
+                data["is_limited"] = True
+                data["total_available"] = original_count
+                data["upgrade_message"] = f"Mostrando últimos {PremiumContentFilter.FREE_TIER_LIMIT} meses. Assine PRO para ver histórico completo."
+            
+            # Remove campos premium
+            for record in data["data"]:
+                if isinstance(record, dict):
+                    for field in PremiumContentFilter.PREMIUM_FIELDS:
+                        record.pop(field, None)
+        
+        return data
+
+    @staticmethod
+    def create_premium_gate_response() -> dict:
+        """Retorna resposta padrão para conteúdo bloqueado."""
+        return {
+            "status": "premium_required",
+            "data": None,
+            "show_upgrade_modal": True,
+            "message": "Este conteúdo é exclusivo para assinantes PRO."
+        }
+
+
+# =============================================================================
+# 9. SCRAPING / AUTOMATION DETECTION
+# =============================================================================
+
+class ScrapingDetector:
+    """
+    Detecta e bloqueia tentativas de scraping automatizado.
+    """
+    
+    # Número de requisições rápidas que indica scraping
+    SCRAPING_THRESHOLD = 30  # requisições
+    SCRAPING_WINDOW = 30     # segundos
+    
+    # IPs bloqueados (in-memory, para produção usar Redis)
+    _blocked_ips: set = set()
+    _suspicious_ips: dict = {}
+    
+    @classmethod
+    def check_request(cls, request: Request) -> bool:
+        """
+        Verifica se a requisição parece ser de um scraper.
+        
+        Returns:
+            True se deve permitir, False se deve bloquear
+        """
+        client_ip = request.headers.get("X-Forwarded-For", request.client.host)
+        if client_ip and "," in client_ip:
+            client_ip = client_ip.split(",")[0].strip()
+        
+        # IP já bloqueado?
+        if client_ip in cls._blocked_ips:
+            return False
+        
+        # Verificar User-Agent suspeito
+        user_agent = request.headers.get("User-Agent", "")
+        suspicious_agents = [
+            "python-requests", "curl", "wget", "scrapy", 
+            "bot", "crawler", "spider", "headless"
+        ]
+        
+        is_suspicious_agent = any(
+            agent.lower() in user_agent.lower() 
+            for agent in suspicious_agents
+        )
+        
+        # Verificar padrão de requisições
+        now = datetime.now().timestamp()
+        
+        if client_ip not in cls._suspicious_ips:
+            cls._suspicious_ips[client_ip] = []
+        
+        # Limpa requisições antigas
+        cls._suspicious_ips[client_ip] = [
+            t for t in cls._suspicious_ips[client_ip] 
+            if now - t < cls.SCRAPING_WINDOW
+        ]
+        
+        cls._suspicious_ips[client_ip].append(now)
+        
+        # Muitas requisições rápidas = scraping
+        if len(cls._suspicious_ips[client_ip]) >= cls.SCRAPING_THRESHOLD:
+            cls._blocked_ips.add(client_ip)
+            print(f"[SECURITY] 🚨 IP bloqueado por suspeita de scraping: {client_ip}")
+            return False
+        
+        # Se User-Agent suspeito + muitas requisições, bloqueia mais cedo
+        if is_suspicious_agent and len(cls._suspicious_ips[client_ip]) >= 10:
+            cls._blocked_ips.add(client_ip)
+            print(f"[SECURITY] 🚨 Bot detectado e bloqueado: {client_ip} (UA: {user_agent[:50]})")
+            return False
+        
+        return True
+    
+    @classmethod
+    def get_blocked_count(cls) -> int:
+        """Retorna número de IPs bloqueados."""
+        return len(cls._blocked_ips)
+
+
+class ScrapingProtectionMiddleware(BaseHTTPMiddleware):
+    """Middleware para detectar e bloquear scrapers."""
+    
+    async def dispatch(self, request: Request, call_next):
+        # Verifica apenas endpoints de dados
+        path = request.url.path
+        data_endpoints = ["/api/indicadores", "/api/calendar", "/painel"]
+        
+        if any(endpoint in path for endpoint in data_endpoints):
+            if not ScrapingDetector.check_request(request):
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "status": "error",
+                        "message": "Acesso temporariamente bloqueado. Contate o suporte.",
+                        "code": "SCRAPING_DETECTED"
+                    }
+                )
+        
+        return await call_next(request)
+
