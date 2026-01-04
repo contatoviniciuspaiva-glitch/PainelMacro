@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * ECONOMYVIEW.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to EconomyView.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { MENU_STRUCTURE, MacroIndicator, MacroCategory } from '../../config/indicators';

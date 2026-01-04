@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * MORNINGCALL.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the DASHBOARD module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to MorningCall.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useState } from 'react';
 import { getMorningCall } from '../../services/api';

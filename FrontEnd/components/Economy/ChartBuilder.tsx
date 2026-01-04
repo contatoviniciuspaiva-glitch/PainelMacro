@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * CHARTBUILDER.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to ChartBuilder.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 // ... (Imports unchanged)
 import React, { useState, useEffect, useMemo } from 'react';

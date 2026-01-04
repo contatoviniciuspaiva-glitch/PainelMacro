@@ -1,7 +1,7 @@
 # Dicionário do Site - Painel Macro (Backend)
 
-**Versão da Documentação**: 3.0.0
-**Data da Última Atualização**: 2026-01-02
+**Versão da Documentação**: 3.1.0 (Cleanup Edition)
+**Data da Última Atualização**: 2026-01-04
 **Status**: ✅ Sincronizado com Código em Produção
 
 ---
@@ -219,10 +219,11 @@ O sistema segue uma **Arquitetura Orientada a Domínio (Domain-Driven Structure)
 - **Descrição**: O antigo monólito. Não deve ser executado.
 
 #### Scripts de Manutenção
+#### Scripts de Manutenção
 - `check_geral.py`: Diagnóstico rápido de banco.
 - `importador_dolar.py`: Importação histórica de câmbio.
-- `manual_update.py`: Ferramenta CLI para atualizações manuais.
-- `update_fluxos_final.py`: Script one-off usado na correção de fluxos financeiros (Jan/2026).
+- `manual_update.py`: Ferramenta CLI para atualizações manuais de Meta/Caged.
+- `run_recalc_user_request.py`: Script para recálculo pontual de métricas (MoM, YoY, 12M).
 - `create_analytics_scatter_annual.sql`: Query de criação de tabelas analíticas.
 
 ---

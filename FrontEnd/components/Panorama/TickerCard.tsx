@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * TICKERCARD.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the PANORAMA module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to TickerCard.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React from 'react';
 import { Asset } from '../../types';

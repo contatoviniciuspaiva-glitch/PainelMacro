@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * ASSETDETAILMODAL.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the TESTMARKETS module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to AssetDetailModal.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';

@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * TRADINGVIEWWIDGET.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the CALENDAR module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to TradingViewWidget.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useRef, memo } from 'react';
 import { Logo } from '../Layout/Logo';

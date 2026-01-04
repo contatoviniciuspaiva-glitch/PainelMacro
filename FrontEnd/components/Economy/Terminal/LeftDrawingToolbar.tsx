@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * LEFTDRAWINGTOOLBAR.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the TERMINAL module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to LeftDrawingToolbar.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState } from 'react';
 import { 

@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * HEATMAPSECTION.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the DASHBOARD module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to HeatmapSection.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { useState } from 'react';
 import { LayoutGrid, ChevronDown, ChevronUp } from 'lucide-react';
 import TVSP500HeatmapWidget from './TVSP500HeatmapWidget';

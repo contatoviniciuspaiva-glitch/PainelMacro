@@ -1,3 +1,37 @@
+/**
+ * ==============================================================================
+ * INDICATORS.TS - CONFIGURAÇÃO DE INDICADORES MACROECONÔMICOS
+ * ==============================================================================
+ * 
+ * SÍNTESE:
+ * --------
+ * Arquivo de configuração central que define a estrutura do menu de economia,
+ * os códigos das séries (BCB/IBGE), unidades de medida e visualizações permitidas.
+ * 
+ * ESTRUTURA:
+ * ----------
+ * 1. VIEW_LABELS: Mapa de tradução para os tipos de visualização (YoY, MoM, etc)
+ * 2. MENU_STRUCTURE: Array aninhado definindo Categorias -> Itens (Indicadores)
+ * 
+ * CADA INDICADOR (MacroIndicator) CONTÉM:
+ * ---------------------------------------
+ * - code: Código numérico da série (chave primária no DB/API)
+ * - label: Nome de exibição
+ * - defaultView: Visualização padrão ao abrir
+ * - allowedViews: Lista de visualizações permitidas
+ * 
+ * MANUTENÇÃO:
+ * -----------
+ * Para adicionar um novo indicador:
+ * 1. Encontre a categoria apropriada em MENU_STRUCTURE
+ * 2. Adicione um objeto com { label, code, defaultView, ... }
+ * 3. Garante que o código exista no ETL (Backend) para coleta
+ * 
+ * Autor: Equipe PainelMacro
+ * Última Atualização: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import { Activity, TrendingUp, Landmark, Globe, CreditCard, Briefcase, BarChart3, Layers, ShoppingBag, Percent } from 'lucide-react';
 

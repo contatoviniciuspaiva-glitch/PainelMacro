@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * USMARKETSECTION.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the DASHBOARD module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to USMarketSection.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { useState } from 'react';
 import { USMarketData } from '../../types';
 import { Clock, TrendingUp, Layers, Zap, Briefcase, BarChart2, Activity, ChevronDown, ChevronUp } from 'lucide-react';

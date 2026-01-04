@@ -94,6 +94,14 @@ GRUPO_A_FLUXOS: List[int] = [
     
     # Reservas Internacionais - USAR VARIAÇÃO, não nível!
     # 3546 é o estoque, para fluxo usar diff()
+
+    # --- NOVOS CÓDIGOS ADICIONADOS (MANUAL USER REQUEST 04/01) ---
+    22701,   # Transações Correntes (USD milhões)
+    22719,   # Balança de Serviços - Saldo (USD milhões)
+    22851,   # Conta Capital (USD milhões)
+    22863,   # Conta Financeira (USD milhões)
+    22720,   # Exportações Serviços
+    22721,   # Importações Serviços
 ]
 
 # --- GRUPO B: TAXAS E ÍNDICES DE PREÇOS (PRODUTO COMPOSTO) ---

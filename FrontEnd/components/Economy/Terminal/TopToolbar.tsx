@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * TOPTOOLBAR.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the TERMINAL module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to TopToolbar.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState, useMemo } from 'react';
 import { Search, ChevronDown, Camera, List, Activity, Maximize, ChevronLeft, BarChart3, TrendingUp, Plus, SlidersHorizontal, Check, Download, Calculator } from 'lucide-react';

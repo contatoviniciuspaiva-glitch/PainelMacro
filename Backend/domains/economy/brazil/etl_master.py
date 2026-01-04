@@ -54,25 +54,45 @@ import time
 import pandas as pd
 import numpy as np
 import psycopg2
+from psycopg2.extras import execute_values
 from bcb import sgs
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
 
 # Contrato Matemático (Classificação ABC de Indicadores)
+
+# Contrato Matemático (Classificação ABC de Indicadores)
 try:
-    from domains.economy.brazil.contrato_matematico import (
-        GRUPO_A_FLUXOS, 
-        GRUPO_B_TAXAS, 
-        GRUPO_C_ESTOQUES,
-        method_acum_prod,
-        method_acum_sum,
-        validar_grupo_indicador,
-        GrupoIndicador
-    )
+    # Tenta import relativo/local primeiro
+    try:
+        from contrato_matematico import (
+            GRUPO_A_FLUXOS, 
+            GRUPO_B_TAXAS, 
+            GRUPO_C_ESTOQUES,
+            method_acum_prod,
+            method_acum_sum,
+            validar_grupo_indicador,
+            GrupoIndicador
+        )
+    except ImportError:
+        # Fallback para import absoluto (se rodar de fora)
+        from domains.economy.brazil.contrato_matematico import (
+            GRUPO_A_FLUXOS, 
+            GRUPO_B_TAXAS, 
+            GRUPO_C_ESTOQUES,
+            method_acum_prod,
+            method_acum_sum,
+            validar_grupo_indicador,
+            GrupoIndicador
+        )
     CONTRATO_DISPONIVEL = True
 except ImportError:
     CONTRATO_DISPONIVEL = False
     print("⚠️ contrato_matematico.py não encontrado - usando lógica legada")
+    # Define vars dummy para não quebrar o código lá embaixo
+    GRUPO_A_FLUXOS = []
+    GRUPO_B_TAXAS = []
+    GRUPO_C_ESTOQUES = []
 
 # Carrega variáveis de ambiente
 load_dotenv()
@@ -110,7 +130,7 @@ CODIGOS_PIB = [
 ]
 
 # --- INFLAÇÃO ---
-CODIGOS_INFLACAO_COMPLETA = [433, 7478, 10843, 10844, 189, 4467, 43399, 13522]
+CODIGOS_INFLACAO_COMPLETA = [433, 7478, 10843, 10844, 189, 4467, 43399]
 CODIGOS_NUCLEOS_BRUTOS = [4466, 11427, 16122, 27839, 28750]
 CODIGOS_GRUPOS_IPCA = [1635, 1636, 1637, 1638, 1639, 1640, 1641, 1642, 1643]
 CODIGO_DIFUSAO = 21379
@@ -162,19 +182,25 @@ CODIGOS_FLUXOS_FINANCEIROS = [
     22720,  # Exportações de Serviços (USD)
     22721,  # Importações de Serviços (USD)
     
+    # NOVOS CÓDIGOS FORÇADOS PARA SOMA 12M (04/01)
+    22701,  # Transações Correntes (Saldo)
+    22719,  # Balança de Serviços (Saldo)
+    22851,  # Conta Capital
+    22863,  # Conta Financeira
+    
     # Resultado Primário (R$ milhões) - já tratado separadamente como CODIGO_RES_PRIMARIO_BRL
 ]
 
 # Códigos que já vem como Acum12M do BCB (não precisam calcular soma)
 # O valor já é o acumulado 12M - apenas calcular YoY sobre ele
 CODIGOS_EXTERNO_JA_ACUMULADOS = [
-    22701,  # Transações Correntes (já Acum12M)
-    22719,  # Balança de Serviços - Saldo (já Acum12M)
+    # 22701 removido (agora é FLUXO com SOMA)
+    # 22719 removido (agora é FLUXO com SOMA)
     22800,  # Renda Primária (já Acum12M)
     22838,  # Renda Secundária (já Acum12M)
-    22863,  # Conta Financeira (já Acum12M)
+    # 22863 removido (agora é FLUXO com SOMA)
     22865,  # Inv. Direto no Exterior (já Acum12M)
-    22885,  # IDP Líquido (já Acum12M)
+    22885,  # IDP Líquido (já Acum12M) - MANTIDO AQUI (User não pediu alteração explícita para este, pediu para conferir)
     22886,  # IDP Ingressos (já Acum12M)
     22887,  # IDP Saídas (já Acum12M)
 ]
@@ -792,8 +818,10 @@ def run_etl():
 
             print(f"[INFO] [{i+1}/{len(rows)}] {nome} ({codigo})...")
 
+
             try:
                 # --- DOWNLOAD ---
+                print("   [DEBUG] Downloading...")
                 df = None
                 
                 # ========================================
@@ -813,11 +841,14 @@ def run_etl():
                         # Se der erro de limite, tenta curto
                         df = sgs.get([codigo], start=data_curta)
 
+                print("   [DEBUG] Download done.")
+
                 if df is None or df.empty:
                     print(f"   [WARN] Sem dados.")
                     continue
 
                 # --- PROCESSAMENTO ---
+                print("   [DEBUG] Processing...")
                 df = df.reset_index()
                 df.columns = ['date', 'value']
                 
@@ -827,20 +858,26 @@ def run_etl():
                 # Limpeza
                 df_calc = df_calc.replace([np.inf, -np.inf], np.nan)
                 df_calc = df_calc.where(pd.notnull(df_calc), None)
+                print("   [DEBUG] Processing done.")
+
 
                 # --- INSERT ROBUSTO (DADOS ORIGINAIS) ---
+                print("   [DEBUG] Inserting...")
                 # --- INSERT ROBUSTO (DADOS ORIGINAIS) ---
                 cols_possiveis = ['mom', 'yoy', 'acum_12m', 'acum_3m', 'acum_6m', 'three_month_annualized', 'six_month_annualized', 'gap_hist']
                 
+                data_tuples = []
                 for _, dados in df_calc.iterrows():
                     vals = [dados['date'], codigo, dados['value']]
                     # Use get to avoid errors if column missing in df
                     extras = [dados.get(c) for c in cols_possiveis]
-                    
+                    data_tuples.append(vals + extras)
+                
+                if data_tuples:
                     query = """
                         INSERT INTO economic_data 
                         (date, series_code, value, mom, yoy, acum_12m, acum_3m, acum_6m, three_month_annualized, six_month_annualized, gap_hist)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        VALUES %s
                         ON CONFLICT (series_code, date) DO UPDATE SET 
                         value=EXCLUDED.value, mom=EXCLUDED.mom, yoy=EXCLUDED.yoy, 
                         acum_12m=EXCLUDED.acum_12m, acum_3m=EXCLUDED.acum_3m, 
@@ -849,7 +886,9 @@ def run_etl():
                         six_month_annualized=EXCLUDED.six_month_annualized,
                         gap_hist=EXCLUDED.gap_hist;
                     """
-                    cur.execute(query, vals + extras)
+                    execute_values(cur, query, data_tuples)
+                print("   [DEBUG] Insert done.")
+
                 
                 conn.commit()
 

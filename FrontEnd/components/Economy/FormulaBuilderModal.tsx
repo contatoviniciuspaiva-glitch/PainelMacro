@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * FORMULABUILDERMODAL.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to FormulaBuilderModal.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState, useEffect } from 'react';
 import { X, Calculator, Check, ArrowRight, FunctionSquare, Trash2, Plus } from 'lucide-react';

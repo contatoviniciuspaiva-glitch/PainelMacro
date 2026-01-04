@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * WORLDCOMMODITIESSECTION.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the DASHBOARD module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to WorldCommoditiesSection.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Globe, Coins, Factory, Sprout, DollarSign, ChevronDown, ChevronUp } from 'lucide-react';
 import TVGlobalCurrenciesWidget from './TVGlobalCurrenciesWidget';

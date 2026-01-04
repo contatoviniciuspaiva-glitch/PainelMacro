@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * PORTFOLIOSIMULATOR.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to PortfolioSimulator.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { Wallet, TrendingUp, TrendingDown, Loader2, AlertTriangle, Percent, Activity, Plus, Trash2, DollarSign, Info, HelpCircle } from 'lucide-react';
 

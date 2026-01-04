@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * ASSETSEARCHMODAL.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the TERMINAL module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to AssetSearchModal.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState, useMemo } from 'react';
 import { X, Search, Star, ChevronRight, Filter, PlusCircle, Layers, TrendingUp, Layout } from 'lucide-react';

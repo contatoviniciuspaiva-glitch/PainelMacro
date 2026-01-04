@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * NEWSSIDEBAR.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the LAYOUT module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to NewsSidebar.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 // ... existing imports ...
 import React, { useEffect, useState, useMemo } from 'react';

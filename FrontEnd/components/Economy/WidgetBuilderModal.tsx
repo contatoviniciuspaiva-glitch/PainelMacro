@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * WIDGETBUILDERMODAL.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to WidgetBuilderModal.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, BarChart2, Activity, TrendingUp, Layers, Palette, Grid, MousePointer2, Search, Check, Plus, Trash2, AlertTriangle, Monitor, ArrowLeft, ArrowRight, Settings, Maximize, Divide, AlignCenter, AlignLeft, AlignRight, AlignJustify, Calendar, Hash, ChevronDown, Tag, Clock, Type, Bold, ScatterChart, Grid3X3, LayoutTemplate, BoxSelect, PieChart, Gauge, ArrowLeftRight, Save, Code, Calculator, FunctionSquare, Eye, EyeOff, Info, CalendarDays } from 'lucide-react';

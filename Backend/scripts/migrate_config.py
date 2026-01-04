@@ -1,3 +1,22 @@
+"""
+==============================================================================
+MIGRATE_CONFIG.PY
+==============================================================================
+
+MODULE:
+-------
+Part of the SCRIPTS module.
+
+SUMMARY:
+--------
+[Auto-Generated Summary]
+This module handles logic related to migrate_config.
+
+AUTHOR: PainelMacro Team
+LAST UPDATE: 2026-01-04
+==============================================================================
+"""
+
 import os
 import pandas as pd
 from sqlalchemy import create_engine, text

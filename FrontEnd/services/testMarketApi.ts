@@ -1,4 +1,31 @@
 
+/**
+ * ==============================================================================
+ * TESTMARKETAPI.TS - API MOCK/TESTE PARA DADOS DE MERCADO
+ * ==============================================================================
+ * 
+ * SÍNTESE:
+ * --------
+ * Serviço utilizado para buscar dados de mercado falsos (mock) ou de teste.
+ * Utilizado principalmente pelos componentes:
+ * - TestMarketsView.tsx
+ * - AssetDetailModal.tsx
+ * 
+ * OBJETIVO:
+ * ---------
+ * Permitir o desenvolvimento e teste de componentes de UI sem depender
+ * de dados reais da API/Backend ou Yahoo Finance.
+ * Gera dados aleatórios ou estáticos para índices, commodities, etc.
+ * 
+ * NOTA:
+ * -----
+ * Não deve ser utilizado em produção para dados reais.
+ * 
+ * Autor: Equipe PainelMacro
+ * Última Atualização: 2026-01-04
+ * ==============================================================================
+ */
+
 import { TestMarketSummary, TestTickerData, AssetDetail, CandleData } from '../types';
 
 // --- CONFIGURAÇÃO ---
@@ -27,7 +54,7 @@ const TICKERS = {
     ],
     brazil: [
         { ticker: '^BVSP', name: 'Ibovespa' },
-        { ticker: 'IFIX.SA', name: 'IFIX' }, 
+        { ticker: 'IFIX.SA', name: 'IFIX' },
         { ticker: 'SMLL.SA', name: 'Small Caps' }
     ],
     fx: [
@@ -58,10 +85,10 @@ const fetchYahooQuote = async (symbols: string[]): Promise<any> => {
         const symbolStr = symbols.join(',');
         const targetUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${symbolStr}`;
         const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}&_t=${Date.now()}`;
-        
+
         const response = await fetch(proxyUrl);
         if (!response.ok) throw new Error('Proxy Error');
-        
+
         const data = await response.json();
         const json = JSON.parse(data.contents);
         return json.quoteResponse?.result || [];
@@ -93,10 +120,10 @@ export const getTestMarketSummary = async (): Promise<TestMarketSummary> => {
     }
 
     const allGroups = [
-        ...TICKERS.global, 
-        ...TICKERS.brazil, 
-        ...TICKERS.fx, 
-        ...TICKERS.commodities, 
+        ...TICKERS.global,
+        ...TICKERS.brazil,
+        ...TICKERS.fx,
+        ...TICKERS.commodities,
         ...TICKERS.rates
     ];
     const symbols = allGroups.map(t => t.ticker);
@@ -130,7 +157,7 @@ export const getTestMarketSummary = async (): Promise<TestMarketSummary> => {
 
     const summary: TestMarketSummary = {
         timestamp: new Date().toISOString(),
-        sentiment: 'neutral', 
+        sentiment: 'neutral',
         blocks: {
             global: TICKERS.global.map(t => tickerMap.get(t.ticker)!),
             brazil: TICKERS.brazil.map(t => tickerMap.get(t.ticker)!),
@@ -165,7 +192,7 @@ const RANGE_CONFIG: Record<string, string> = {
 
 export const getAssetDetail = async (ticker: string, name: string, range: string = '5D'): Promise<AssetDetail> => {
     const cacheKey = `${ticker}_${range}`;
-    
+
     if (detailCache.has(cacheKey)) {
         const entry = detailCache.get(cacheKey)!;
         if (Date.now() - entry.timestamp < CACHE_TTL_DETAIL) {
@@ -177,7 +204,7 @@ export const getAssetDetail = async (ticker: string, name: string, range: string
         const queryParams = RANGE_CONFIG[range] || RANGE_CONFIG['5D'];
         const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?${queryParams}`;
         const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}&_t=${Date.now()}`;
-        
+
         const response = await fetch(proxyUrl);
         const data = await response.json();
         const json = JSON.parse(data.contents);
@@ -190,7 +217,7 @@ export const getAssetDetail = async (ticker: string, name: string, range: string
         const timestamps = result.timestamp;
 
         const candles: CandleData[] = [];
-        
+
         if (timestamps && quote) {
             for (let i = 0; i < timestamps.length; i++) {
                 if (quote.open[i] === null || quote.close[i] === null) continue;

@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * ECONOMICDASHBOARD.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to EconomicDashboard.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useState } from 'react';
 import { fetchIndicatorData } from '../../services/api';

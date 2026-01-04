@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * TVSEVENMAGNIFICSWIDGET.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the DASHBOARD module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to TVSevenMagnificsWidget.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { memo } from 'react';
 import BaseTradingViewWidget from './BaseTradingViewWidget';
 

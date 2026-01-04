@@ -1,11 +1,33 @@
 /**
- * useDataTransformer - Client-side Data Transformation Hook
+ * ==============================================================================
+ * USEDATATRANSFORMER.TS - HOOK DE TRANSFORMAÇÃO DE DADOS (CLIENT-SIDE)
+ * ==============================================================================
  * 
- * Applies mathematical transformations to time series data for visualization:
- * - original: Raw values (level)
- * - mom: Month-over-Month variation %
- * - yoy: Year-over-Year accumulated (12-period rolling)
- * - ytd: Year-to-Date cumulative (resets every January)
+ * SÍNTESE:
+ * --------
+ * Hook responsável por aplicar transformações matemáticas nos dados brutos
+ * diretamente no frontend, permitindo alternar visualizações sem recarregar da API.
+ * 
+ * FUNCIONALIDADES:
+ * ----------------
+ * 1. MoM (Month-over-Month): Calcula variação percentual mensal
+ * 2. YoY (Year-over-Year): Calcula acumulado de 12 meses (Juros Compostos ou Soma)
+ * 3. YTD (Year-to-Date): Acumulado no ano corrente (reseta em Janeiro)
+ * 4. Original: Retorna os dados como vieram do banco
+ * 
+ * USO PRINCIPAL:
+ * --------------
+ * Utilizado no "ProjectionSimulator" para permitir que o usuário projete
+ * valores futuros e veja o impacto instantâneo nas métricas MoM/YoY.
+ * 
+ * FÓRMULAS CRÍTICAS:
+ * ------------------
+ * - YoY Composto: ((1+m1)*(1+m2)... - 1) * 100
+ * - Concatenação: Une histórico + projeção antes de calcular para garantir continuidade
+ * 
+ * Autor: Equipe PainelMacro
+ * Última Atualização: 2026-01-04
+ * ==============================================================================
  */
 
 import { useMemo } from 'react';

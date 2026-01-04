@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * HEADER.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the LAYOUT module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to Header.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React from 'react';
 import { Activity, CalendarDays, Menu, Home, Monitor, TrendingUp } from 'lucide-react';

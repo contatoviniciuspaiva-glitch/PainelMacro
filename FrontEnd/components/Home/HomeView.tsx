@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * HOMEVIEW.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the HOME module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to HomeView.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useState } from 'react';
 import { getMarketSummary } from '../../services/api';

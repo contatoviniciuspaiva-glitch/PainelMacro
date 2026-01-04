@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * CATEGORYDASHBOARD.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to CategoryDashboard.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { MacroCategory, MacroIndicator } from '../../config/indicators';

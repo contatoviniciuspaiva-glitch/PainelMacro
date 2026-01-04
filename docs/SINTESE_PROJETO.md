@@ -1,7 +1,7 @@
 # 📊 Síntese do Projeto PainelMacro
 
-**Versão**: 1.0  
-**Última Atualização**: 2026-01-02  
+**Versão**: 1.1 (Cleanup Edition)
+**Última Atualização**: 2026-01-04
 **Autor**: Documentação gerada por IA (Protocolo Simplicidade 3)
 
 ---
@@ -19,18 +19,20 @@ O **PainelMacro** é um dashboard de análise macroeconômica brasileira com:
 ```
 PainelMacro/
 ├── Backend/                 # API Python (FastAPI)
-│   ├── app.py              # API principal (endpoints)
-│   ├── etl_master.py       # Coleta dados do BCB
-│   ├── modelo_quantitativo.py  # Pipeline econométrico (4 fases)
-│   ├── motor_econometrico.py   # Modelos (HP, Granger, VAR)
-│   ├── coletor_diario.py   # Dados de mercado
+│   ├── main.py             # API principal (endpoints)
+│   ├── domains/            # Lógica dividida por domínios
+│   │   ├── economy/        # Lógica Econômica + ETL
+│   │   ├── terminal/       # Coletor Diário + Sinais
+│   │   └── ...
+│   ├── scripts/            # Scripts de manutenção
 │   └── ...
 ├── FrontEnd/               # React + TypeScript
 │   ├── App.tsx             # Componente raiz
 │   ├── components/         # UI Components
-│   │   ├── Economy/        # 20 componentes econômicos
-│   │   ├── Dashboard/      # 31 widgets de mercado
-│   │   └── Panorama/       # 13 cards de panorama
+│   │   ├── Economy/        # Componentes econômicos (Charts, Dashboard)
+│   │   ├── Dashboard/      # Widgets de mercado
+│   │   ├── Calendar/       # Widgets de calendário
+│   │   └── Panorama/       # Cards de panorama
 │   ├── services/api.ts     # Cliente API
 │   └── hooks/              # Custom hooks
 └── start.bat               # Script de inicialização
@@ -40,9 +42,9 @@ PainelMacro/
 
 # 🔧 BACKEND
 
-## 📦 `app.py` (65KB, ~1850 linhas)
+## 📦 `main.py` (Entry Point)
 
-**O quê é**: API principal FastAPI que serve todos os endpoints do dashboard.
+**O quê é**: API principal FastAPI que serve todos os endpoints do dashboard. Substitui o antigo `app.py`.
 
 ### Principais Endpoints
 
@@ -77,7 +79,7 @@ scheduler.add_job(etl_master.run_etl, 'cron', hour=5)
 2. **Modificar transformação de dados**: Editar `apply_view_mode_transform()`
 3. **Adicionar agendamento**: Usar `scheduler.add_job()`
 
-> ⚠️ **Reiniciar backend após qualquer edição**: `python app.py`
+> ⚠️ **Reiniciar backend após qualquer edição**: `run_server.bat` ou `python main.py`
 
 ---
 
@@ -307,9 +309,6 @@ Widgets TradingView para exibição de mercado.
 calculateMoM(data) → DataPoint[]  // Variação mensal
 calculateYoY(data) → DataPoint[]  // Acumulado 12M (composto!)
 calculateYTD(data) → DataPoint[]  // Acumulado no ano
-
-// useMacroData.ts - Hook genérico para dados macro
-useMacroData(code) → { data, loading, error }
 ```
 
 ### 🔧 Como Editar (useDataTransformer)
@@ -333,7 +332,7 @@ const accum12m = (product - 1) * 100;
 ```bash
 # Backend (terminal 1)
 cd Backend
-python app.py  # Roda em http://localhost:10000
+python main.py  # Roda em http://localhost:10000 ou use run_server.bat
 
 # Frontend (terminal 2)
 cd FrontEnd
@@ -343,7 +342,7 @@ npm run dev  # Roda em http://localhost:3000
 ## Fluxo de Dados
 
 ```
-BCB/SGS → etl_master.py → Supabase DB → app.py → api.ts → Components
+BCB/SGS → etl_master.py → Supabase DB → main.py → api.ts → Components
                            (5h diário)
 ```
 
@@ -375,7 +374,7 @@ BCB/SGS → etl_master.py → Supabase DB → app.py → api.ts → Components
 
 ## Arquivos Mais Editados
 
-1. **app.py** - Novos endpoints, transformações
+1. **main.py** - Novos endpoints, transformações
 2. **api.ts** - Conectar frontend a novos endpoints
 3. **QuantPipeline.tsx** - UI do pipeline econométrico
 4. **etl_master.py** - Novas métricas, séries BCB

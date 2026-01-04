@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * TERMINALSETTINGSMODAL.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the TERMINAL module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to TerminalSettingsModal.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useState, useEffect } from 'react';
 import { X, Palette, Monitor, Hash, Grid, Plus, Minus, Check } from 'lucide-react';

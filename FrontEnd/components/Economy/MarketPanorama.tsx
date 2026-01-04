@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * MARKETPANORAMA.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the ECONOMY module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to MarketPanorama.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 'use client';
 
 import React, { useState, useEffect } from 'react';

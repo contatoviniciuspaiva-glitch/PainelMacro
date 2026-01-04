@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * MARKETPANORAMAVIEW.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the PANORAMA module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to MarketPanoramaView.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 // ... existing imports ...
 import React, { useEffect, useState, useMemo } from 'react';
@@ -249,10 +268,11 @@ export const MarketPanoramaView: React.FC<{ setActiveTab: (t: string) => void }>
 
     const brazilIndices = [
         { label: 'IBOVESPA', asset: getAsset('^BVSP') },
-        { label: 'SMALL CAPS', asset: getAsset('SMAL11') || getAsset('SMLL') },
-        { label: 'IFIX (FIIs)', asset: getAsset('IFIX') },
         { label: 'IBOVESPA HIGH BETA', asset: getAsset('IBHB.SA') },
         { label: 'IBOVESPA LOW VOL', asset: getAsset('IBLV.SA') },
+        { label: 'SMALL CAPS', asset: getAsset('SMAL11') || getAsset('SMLL') },
+        { label: 'IFIX (FIIs)', asset: getAsset('IFIX') },
+
         { label: 'FINANCEIRO', asset: getAsset('IFNC') || getAsset('FIND11') },
         { label: 'MATERIAIS BÁSICOS', asset: getAsset('IMAT') || getAsset('MATB11') }
     ];

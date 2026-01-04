@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * DAILYBRIEFING.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the CALENDAR module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to DailyBriefing.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 
 import React, { useEffect, useState } from 'react';
 import { Brain, Sparkles, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';

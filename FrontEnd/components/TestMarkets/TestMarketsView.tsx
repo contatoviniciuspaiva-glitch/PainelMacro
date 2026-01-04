@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * TESTMARKETSVIEW.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the TESTMARKETS module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to TestMarketsView.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, Zap, TrendingUp, TrendingDown, Minus, Globe, Flag, Coins, Box, Percent, AlertTriangle } from 'lucide-react';
 import { getTestMarketSummary } from '../../services/testMarketApi';

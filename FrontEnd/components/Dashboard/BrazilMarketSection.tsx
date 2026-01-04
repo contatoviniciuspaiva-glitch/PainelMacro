@@ -1,3 +1,22 @@
+/**
+ * ==============================================================================
+ * BRAZILMARKETSECTION.TSX
+ * ==============================================================================
+ * 
+ * COMPONENT/MODULE:
+ * -----------------
+ * Part of the DASHBOARD module.
+ * 
+ * SUMMARY:
+ * --------
+ * [Auto-Generated Summary]
+ * This component handles logic or UI related to BrazilMarketSection.
+ * 
+ * AUTHOR: PainelMacro Team
+ * LAST UPDATE: 2026-01-04
+ * ==============================================================================
+ */
+
 import React, { useState } from 'react';
 import { Clock, TrendingUp, Layers, Zap, Flag, BarChart2, ChevronDown, ChevronUp } from 'lucide-react';
 import TVBrazilIndicesWidget from './TVBrazilIndicesWidget';
