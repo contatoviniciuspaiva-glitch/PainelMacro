@@ -51,5 +51,5 @@ class TerminalService:
             return gerar_sinais_mercado()
         except Exception as e:
             print(f"[ERROR] Market signals: {e}")
-            return {"error": str(e)}
+            return {"error": "Erro ao gerar sinais de mercado. Tente novamente."}
 

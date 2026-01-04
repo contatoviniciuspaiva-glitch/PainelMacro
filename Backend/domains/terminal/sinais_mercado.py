@@ -348,8 +348,8 @@ class MarketSignalEngine:
                     'pillar': config['name'],
                     'icon': config['icon'],
                     'level': 'yellow',
-                    'title': 'Erro',
-                    'description': str(e),
+                    'title': 'Indisponível',
+                    'description': 'Dados temporariamente indisponíveis.',
                     'value': None
                 }
         

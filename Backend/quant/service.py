@@ -278,7 +278,8 @@ class QuantService:
             return report
             
         except Exception as e:
-            return {"error": f"Validation failed: {str(e)}"}
+            print(f"[ERROR] Quant validation: {e}")
+            return {"error": "Erro na validação do modelo. Verifique os dados e tente novamente."}
     
     @staticmethod
     def residual_diagnostics(residuals: List[float]) -> dict:

@@ -73,10 +73,17 @@ logger = logging.getLogger(__name__)
 # ==============================================================================
 # 0. SESSAO E CHAVES (SEGURANCA)
 # ==============================================================================
-#  Configure estas variaveis no ambiente do Render ou no .env
-ALPHA_VANTAGE_KEY = os.getenv("ALPHA_VANTAGE_KEY", "SUA_CHAVE_AQUI")
-FRED_API_KEY = os.getenv("FRED_API_KEY", "SUA_CHAVE_AQUI")
+#  IMPORTANTE: Configure estas variáveis no ambiente (.env ou Render)
+#  NÃO use fallbacks hardcoded em produção!
+ALPHA_VANTAGE_KEY = os.getenv("ALPHA_VANTAGE_KEY", "")
+FRED_API_KEY = os.getenv("FRED_API_KEY", "")
 FRED_EFFR_SERIES = "EFFR"
+
+# Validação de segurança - alertar se chaves não configuradas
+if not ALPHA_VANTAGE_KEY:
+    logger.warning("[SECURITY] ALPHA_VANTAGE_KEY não configurada - notícias podem falhar")
+if not FRED_API_KEY:
+    logger.warning("[SECURITY] FRED_API_KEY não configurada - dados Fed podem falhar")
 
 # --- CONFIGURACAO CRITICA DO SCRAPER ---
 scraper = cloudscraper.create_scraper(

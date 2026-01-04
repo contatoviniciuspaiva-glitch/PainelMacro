@@ -28,7 +28,8 @@ class CalendarService:
                 with open(CALENDAR_FILE, "r", encoding="utf-8") as f:
                     return json.load(f)
             except Exception as e:
-                return {"error": "Erro ao ler arquivo de calendário", "details": str(e)}
+                print(f"[ERROR] Calendar cache read: {e}")
+                return {"error": "Erro ao ler calendário. Tente novamente."}
         
         return {"error": "Calendário ainda não disponível. O sistema está baixando os dados..."}
     
