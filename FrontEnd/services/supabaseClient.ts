@@ -6,7 +6,7 @@
  * SÍNTESE:
  * --------
  * Configura e exporta o cliente Supabase para acesso ao banco de dados.
- * Usa variáveis de ambiente com fallback para credenciais hardcoded.
+ * Requer variáveis de ambiente para credenciais (não há mais fallback hardcoded).
  * 
  * CREDENCIAIS:
  * ------------
@@ -19,28 +19,23 @@
  * 
  * MANUTENÇÃO:
  * -----------
- * 1. MUDAR PROJETO: Atualizar PROJECT_URL e PROJECT_ANON_KEY
- * 2. VARIÁVEIS ENV: Criar .env.local com VITE_SUPABASE_URL e VITE_SUPABASE_KEY
+ * 1. VARIÁVEIS ENV: Criar .env.local com VITE_SUPABASE_URL e VITE_SUPABASE_KEY
+ * 2. Em produção: Configurar variáveis no painel do Vercel/Netlify
  * 
  * Autor: Equipe PainelMacro
- * Última Atualização: 2026-01-02
+ * Última Atualização: 2026-01-04
  * ==============================================================================
  */
 
-import { createClient } from '@supabase/supabase-js';
-
-// --- CREDENCIAIS DO PROJETO (MODO PRODUÇÃO) ---
-// Utilizando a URL e a KEY (Anon) fornecidas.
-// A string de conexão DB (postgresql://...) não é usada no frontend por segurança.
-
-const PROJECT_URL = 'https://xctfohainmpefvkqcyjm.supabase.co';
-const PROJECT_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjdGZvaGFpbm1wZWZ2a3FjeWptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc1MzM3OTksImV4cCI6MjA4MzEwOTc5OX0.xxhiYjSzn63gtauj4GJCwlJ-_8mUOeqb5trVLJeAIrA';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 // --- RESOLUÇÃO DE VARIÁVEIS DE AMBIENTE ---
-// Tenta ler do ambiente primeiro, mas usa as credenciais hardcoded como fallback garantido.
-const getEnv = (keyVite: string, keyReact: string, fallback: string): string => {
+// Não há mais fallback hardcoded por razões de segurança
+const getEnv = (keyVite: string, keyReact: string): string => {
     let value = '';
+
     try {
+        // Vite environment
         // @ts-ignore
         if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[keyVite]) {
             // @ts-ignore
@@ -50,6 +45,7 @@ const getEnv = (keyVite: string, keyReact: string, fallback: string): string => 
 
     if (!value) {
         try {
+            // React/CRA environment
             // @ts-ignore
             if (typeof process !== 'undefined' && process.env && process.env[keyReact]) {
                 // @ts-ignore
@@ -58,10 +54,26 @@ const getEnv = (keyVite: string, keyReact: string, fallback: string): string => 
         } catch (e) { }
     }
 
-    return value || fallback;
+    return value;
 };
 
-const supabaseUrl = getEnv('VITE_SUPABASE_URL', 'REACT_APP_SUPABASE_URL', PROJECT_URL);
-const supabaseKey = getEnv('VITE_SUPABASE_KEY', 'REACT_APP_SUPABASE_KEY', PROJECT_ANON_KEY);
+const supabaseUrl = getEnv('VITE_SUPABASE_URL', 'REACT_APP_SUPABASE_URL');
+const supabaseKey = getEnv('VITE_SUPABASE_KEY', 'REACT_APP_SUPABASE_KEY');
 
-export const supabase = createClient(supabaseUrl, supabaseKey);
+// Validação: garante que as variáveis de ambiente foram configuradas
+if (!supabaseUrl || !supabaseKey) {
+    console.error(
+        '[SECURITY ERROR] Variáveis de ambiente Supabase não configuradas!\n' +
+        'Configure VITE_SUPABASE_URL e VITE_SUPABASE_KEY em .env.local'
+    );
+}
+
+// Cria cliente apenas se as credenciais existirem
+export const supabase: SupabaseClient = createClient(
+    supabaseUrl || 'https://placeholder.supabase.co',
+    supabaseKey || 'placeholder-key'
+);
+
+// Flag para verificar se cliente está configurado corretamente
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+

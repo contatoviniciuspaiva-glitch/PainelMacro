@@ -40,7 +40,24 @@ class Settings:
     # API
     API_TITLE: str = "Painel Macro API"
     API_VERSION: str = "2.0.0"
-    CORS_ORIGINS: list = ["*"]
+    
+    # CORS - Domínios permitidos (NUNCA use ["*"] em produção!)
+    CORS_ORIGINS: list = [
+        "https://api-painel-invest.onrender.com",
+        "https://painelmacro.vercel.app",
+        "https://painelmacro.com",
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:5173",
+    ]
+    
+    # Environment
+    ENVIRONMENT: str = os.environ.get("ENVIRONMENT", "development")
+    DEBUG: bool = ENVIRONMENT != "production"
+    
+    # Security
+    ADMIN_API_KEY: str = os.environ.get("ADMIN_API_KEY", "")
+    RATE_LIMIT_ENABLED: bool = os.environ.get("RATE_LIMIT_ENABLED", "true").lower() == "true"
     
     # Schedule
     ETL_HOUR: int = 5
@@ -55,8 +72,14 @@ class Settings:
         if missing:
             print(f"[WARN] Configurações faltando: {missing}")
             return False
+        
+        # Aviso de segurança em produção
+        if self.ENVIRONMENT == "production" and not self.ADMIN_API_KEY:
+            print("[SECURITY] ⚠️ ADMIN_API_KEY não definida em produção!")
+        
         return True
 
 
 # Singleton
 settings = Settings()
+

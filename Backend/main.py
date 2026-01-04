@@ -20,6 +20,13 @@ Para adicionar um novo país (ex: EUA):
 2. Implementar routes.py e service.py
 3. Incluir no domains/economy/routes.py
 
+SEGURANÇA:
+----------
+- CORS restrito a domínios autorizados
+- Rate Limiting por IP
+- Security Headers (X-Frame-Options, etc)
+- Logging de requisições suspeitas
+
 ================================================================================
 """
 
@@ -31,6 +38,11 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from config.settings import settings
 from config.database import engine, supabase_client
+from config.security import (
+    RateLimitMiddleware,
+    SecurityHeadersMiddleware,
+    RequestLoggingMiddleware
+)
 
 # Importa routers de domínios
 from domains.home.routes import router as home_router
@@ -46,15 +58,28 @@ from quant.routes import router as quant_router
 app = FastAPI(
     title=settings.API_TITLE,
     version=settings.API_VERSION,
-    description="API do Painel Macro - Arquitetura por Domínio"
+    description="API do Painel Macro - Arquitetura por Domínio",
+    docs_url="/docs" if settings.DEBUG else None,  # Desabilita Swagger em prod
+    redoc_url="/redoc" if settings.DEBUG else None
 )
 
+# CORS - Restrito a domínios autorizados
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],  # Restringe métodos
+    allow_headers=["Content-Type", "Authorization", "X-API-Key"],
 )
+
+# Security Middlewares (ordem importa: primeiro a entrar, último a sair)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RequestLoggingMiddleware)
+
+# Rate Limiting (pode ser desabilitado via env para testes)
+if settings.RATE_LIMIT_ENABLED:
+    app.add_middleware(RateLimitMiddleware)
+    print("[SECURITY] Rate Limiting ATIVADO")
 
 
 # ==============================================================================
@@ -65,6 +90,7 @@ app.include_router(terminal_router)
 app.include_router(calendar_router)
 app.include_router(economy_router)
 app.include_router(quant_router)
+
 
 
 # ==============================================================================

@@ -142,7 +142,8 @@ class BrazilEconomyService:
         
         except Exception as e:
             print(f"[ERROR] Get indicadores: {e}")
-            return {"status": "error", "message": str(e)}
+            # Retorna mensagem genérica para não expor detalhes internos
+            return {"status": "error", "message": "Erro ao processar requisição. Tente novamente."}
 
     @staticmethod
     def get_series_pandas(code: int) -> pd.Series:
