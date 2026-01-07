@@ -19,7 +19,6 @@
 
 
 import React, { useEffect, useRef, memo } from 'react';
-import { Logo } from '../Layout/Logo';
 
 function TradingViewWidget() {
   const container = useRef<HTMLDivElement>(null);
@@ -27,7 +26,7 @@ function TradingViewWidget() {
   useEffect(
     () => {
       if (!container.current) return;
-      
+
       // Prevent duplicate script injection during re-renders
       if (container.current.querySelector('script')) return;
 
@@ -53,11 +52,7 @@ function TradingViewWidget() {
   return (
     <div className="tradingview-widget-container relative" ref={container} style={{ height: "100%", width: "100%" }}>
       <div className="tradingview-widget-container__widget" style={{ height: "100%", width: "100%" }}></div>
-      
-      {/* WHITE LABEL OVERLAY */}
-      <div className="absolute bottom-3 left-3 z-50 pointer-events-none bg-[#0F0F0F] px-2 py-1 rounded">
-          <Logo height={20} showIcon={true} />
-      </div>
+
     </div>
   );
 }

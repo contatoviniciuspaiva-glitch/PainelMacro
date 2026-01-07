@@ -200,10 +200,33 @@ def get_ticker_data_direct(symbol):
     url_v7 = f"https://query2.finance.yahoo.com/v7/finance/quote?symbols={clean_sym}"
     price, prev_close = None, None
     
+    # Headers mais robustos para evitar 401 (Unauthorized) do Yahoo
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Referer': 'https://finance.yahoo.com/',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        'Sec-Fetch-Dest': 'document',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none',
+        'Sec-Fetch-User': '?1',
+        'TE': 'trailers'
+    }
+
     try:
         # Pequeno delay aleatorio para evitar bloqueio agressivo
-        time.sleep(random.uniform(0.05, 0.2))
-        r = scraper.get(url_v7, timeout=8)
+        time.sleep(random.uniform(0.1, 0.3))
+        
+        # Tenta usar o scraper se disponivel, senao requests direto com headers
+        try:
+            r = scraper.get(url_v7, headers=headers, timeout=10)
+        except Exception:
+            # Fallback para requests direto se cloudscraper falhar
+            r = requests.get(url_v7, headers=headers, timeout=10)
+            
         if r.status_code == 200:
             data = r.json()
             if 'quoteResponse' in data and data['quoteResponse']['result']:
@@ -222,7 +245,11 @@ def get_ticker_data_direct(symbol):
     if price is None or prev_close is None:
         try:
             url_v8 = f"https://query1.finance.yahoo.com/v8/finance/chart/{clean_sym}?interval=1d&range=1d"
-            r = scraper.get(url_v8, timeout=8)
+            try:
+                r = scraper.get(url_v8, headers=headers, timeout=10)
+            except Exception:
+                r = requests.get(url_v8, headers=headers, timeout=10)
+                
             if r.status_code == 200:
                 data = r.json()
                 result = data['chart']['result'][0]

@@ -42,18 +42,29 @@ interface TopToolbarProps {
 
 const Separator = () => <div className="h-5 w-[1px] bg-zinc-800 mx-2" />;
 
-const DB_COLUMNS = [
-    { id: 'value', label: 'Nível / Índice', short: 'Nível' },
-    { id: 'mom', label: 'Margem % (MoM)', short: 'MoM %' },
-    { id: 'yoy', label: 'Variação Anual %', short: 'YoY %' },
-    { id: 'acum_12m', label: 'Acumulado 12M', short: '12M %' }
-];
+// Tickers trimestrais que devem exibir QoQ em vez de MoM
+const QUARTERLY_TICKERS = [22099, 22108, 22109, 22107, 22114, 22115, 22105, 22106, 22110, 22111, 22113];
 
 export const TopToolbar: React.FC<TopToolbarProps> = ({
     chartInstance, selectedIndicator, activeType, onTypeChange, onOpenIndicators, onToggleFullscreen, onBack, onOpenSearch, onOpenCompare, activeAnalysis = 'value', onAnalysisChange, activeIndicators = [], onDownloadCSV, onOpenProjection
 }) => {
     const [showChartTypes, setShowChartTypes] = useState(false);
     const [showAnalysisMenu, setShowAnalysisMenu] = useState(false);
+
+    // Detecta se o indicador selecionado é trimestral
+    const isQuarterlyIndicator = useMemo(() => {
+        if (selectedIndicator && QUARTERLY_TICKERS.includes(selectedIndicator.code)) return true;
+        if (activeIndicators?.some(ind => QUARTERLY_TICKERS.includes(ind.code))) return true;
+        return false;
+    }, [selectedIndicator, activeIndicators]);
+
+    // DB_COLUMNS dinamico: MoM → QoQ para trimestrais
+    const DB_COLUMNS = useMemo(() => [
+        { id: 'value', label: 'Nível / Índice', short: 'Nível' },
+        { id: 'mom', label: isQuarterlyIndicator ? 'Margem % (QoQ)' : 'Margem % (MoM)', short: isQuarterlyIndicator ? 'QoQ %' : 'MoM %' },
+        { id: 'yoy', label: 'Variação Anual %', short: 'YoY %' },
+        { id: 'acum_12m', label: 'Acumulado 12M', short: '12M %' }
+    ], [isQuarterlyIndicator]);
 
     const chartTypes = [
         { id: 'area', label: 'Área', icon: Activity },
@@ -75,6 +86,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
 
     const ActiveIcon = () => { const current = chartTypes.find(t => t.id === activeType); const Icon = current ? current.icon : BarChart3; return <Icon size={18} />; };
     const getAnalysisLabel = (id: string) => DB_COLUMNS.find(o => o.id === id)?.short || 'Dados';
+
 
     return (
         <div className="flex items-center justify-between h-full px-3 bg-[#09090b] border-b border-zinc-800 select-none pr-4 relative">

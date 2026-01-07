@@ -26,7 +26,7 @@ import { EconometricLab } from './EconometricLab';
 import { QuantLab } from './QuantLab';
 import { CategoryDashboard } from './CategoryDashboard';
 import { ChartBuilder } from './ChartBuilder';
-import { Search, ChevronRight, Layers, Activity, RefreshCw, LayoutDashboard, PenTool, Zap, Wallet } from 'lucide-react';
+import { Search, ChevronRight, ChevronDown, Layers, Activity, RefreshCw, LayoutDashboard, PenTool, Zap, Wallet, PanelLeftClose, PanelLeft } from 'lucide-react';
 import { fetchAllIndicatorsMetadata } from '../../services/api';
 import { TerminalPro } from './Terminal/TerminalPro';
 import { MarketSignals } from './MarketSignals';
@@ -43,6 +43,20 @@ export const EconomyView: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [menuItems, setMenuItems] = useState<MacroCategory[]>(MENU_STRUCTURE);
   const [loadingMenu, setLoadingMenu] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set()); // Inicia fechado
+
+  const toggleCategory = (categoryName: string) => {
+    setExpandedCategories(prev => {
+      const next = new Set(prev);
+      if (next.has(categoryName)) {
+        next.delete(categoryName);
+      } else {
+        next.add(categoryName);
+      }
+      return next;
+    });
+  };
 
   // Carrega Menu
   const loadMenu = useCallback(async () => {
@@ -195,21 +209,30 @@ export const EconomyView: React.FC = () => {
     <div className="flex h-[calc(100vh-64px)] font-sans bg-[#09090b] text-zinc-200 overflow-hidden">
 
       {/* SIDEBAR (MENU) */}
-      <aside className="w-72 bg-[#0c0c0e] border-r border-zinc-800 flex flex-col shrink-0">
+      <aside className={`${sidebarCollapsed ? 'w-0 opacity-0' : 'w-72 opacity-100'} bg-[#0c0c0e] border-r border-zinc-800 flex flex-col shrink-0 overflow-hidden transition-all duration-300 ease-in-out`}>
         <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-[#0c0c0e]">
           <div className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" onClick={handleBackToDashboard}>
             <Layers className="text-emerald-500" size={18} />
-            <h1 className="text-lg font-bold tracking-tight text-white">
+            <h1 className="text-lg font-bold tracking-tight text-white whitespace-nowrap">
               TERMINAL <span className="text-emerald-500 font-mono">PRO</span>
             </h1>
           </div>
-          <button
-            onClick={loadMenu}
-            className="p-1.5 rounded-full hover:bg-zinc-800 text-zinc-500 hover:text-white transition-colors"
-            title="Recarregar Menu (DB)"
-          >
-            <RefreshCw size={14} className={loadingMenu ? "animate-spin text-emerald-500" : ""} />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={loadMenu}
+              className="p-1.5 rounded-full hover:bg-zinc-800 text-zinc-500 hover:text-white transition-colors"
+              title="Recarregar Menu (DB)"
+            >
+              <RefreshCw size={14} className={loadingMenu ? "animate-spin text-emerald-500" : ""} />
+            </button>
+            <button
+              onClick={() => setSidebarCollapsed(true)}
+              className="p-1.5 rounded-full hover:bg-zinc-800 text-zinc-500 hover:text-emerald-500 transition-colors"
+              title="Ocultar Menu"
+            >
+              <PanelLeftClose size={14} />
+            </button>
+          </div>
         </div>
 
         {/* Busca */}
@@ -252,41 +275,52 @@ export const EconomyView: React.FC = () => {
           {filteredMenu.length === 0 && !loadingMenu ? (
             <div className="text-center p-4 text-xs text-zinc-500">Nenhum indicador encontrado.</div>
           ) : (
-            filteredMenu.map((category, idx) => (
-              <div key={idx} className="mb-1">
-                {/* Header da Categoria (Agora com botão de Dashboard) */}
-                <div className="flex items-center justify-between px-3 py-1 mb-1 group">
-                  <h3 className="text-[10px] font-black text-zinc-500 uppercase tracking-widest flex items-center gap-2">
-                    <category.icon size={12} className="text-zinc-600" />
-                    {category.category}
-                  </h3>
-                  <button
-                    onClick={() => handleCategorySelect(category)}
-                    className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-zinc-800 text-zinc-500 hover:text-emerald-500 transition-all"
-                    title={`Abrir Dashboard de ${category.category}`}
+            filteredMenu.map((category, idx) => {
+              const isExpanded = expandedCategories.has(category.category) || searchTerm.length > 0;
+              return (
+                <div key={idx} className="mb-1">
+                  {/* Header da Categoria (Clicável para expandir) */}
+                  <div
+                    className="flex items-center justify-between px-3 py-2 group cursor-pointer hover:bg-zinc-800/50 rounded transition-colors"
+                    onClick={() => toggleCategory(category.category)}
                   >
-                    <LayoutDashboard size={12} />
-                  </button>
-                </div>
+                    <h3 className="text-[10px] font-black text-zinc-500 uppercase tracking-widest flex items-center gap-2">
+                      <ChevronRight size={12} className={`text-zinc-600 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
+                      <category.icon size={12} className="text-zinc-600" />
+                      {category.category}
+                      <span className="text-zinc-700 font-normal">({category.items.length})</span>
+                    </h3>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleCategorySelect(category); }}
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-zinc-800 text-zinc-500 hover:text-emerald-500 transition-all"
+                      title={`Abrir Dashboard de ${category.category}`}
+                    >
+                      <LayoutDashboard size={12} />
+                    </button>
+                  </div>
 
-                <ul className="space-y-0.5">
-                  {category.items.map((item) => (
-                    <li key={item.code}>
-                      <button
-                        onClick={() => handleIndicatorSelect(item)}
-                        className={`w-full text-left px-3 py-2 rounded text-xs font-medium transition-all flex items-center justify-between group ${selectedIndicator?.code === item.code && currentView === 'chart'
-                          ? "bg-emerald-900/20 text-emerald-400 border-l-2 border-emerald-500 pl-2.5"
-                          : "text-zinc-400 hover:bg-zinc-800 hover:text-white border-l-2 border-transparent pl-2.5"
-                          }`}
-                      >
-                        <span className="truncate">{item.label}</span>
-                        {selectedIndicator?.code === item.code && currentView === 'chart' && <ChevronRight size={12} />}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
+                  {/* Lista de Indicadores (Colapsável) */}
+                  <div className={`overflow-hidden transition-all duration-200 ${isExpanded ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'}`}>
+                    <ul className="space-y-0.5 pl-2">
+                      {category.items.map((item) => (
+                        <li key={item.code}>
+                          <button
+                            onClick={() => handleIndicatorSelect(item)}
+                            className={`w-full text-left px-3 py-2 rounded text-xs font-medium transition-all flex items-center justify-between group ${selectedIndicator?.code === item.code && currentView === 'chart'
+                              ? "bg-emerald-900/20 text-emerald-400 border-l-2 border-emerald-500 pl-2.5"
+                              : "text-zinc-400 hover:bg-zinc-800 hover:text-white border-l-2 border-transparent pl-2.5"
+                              }`}
+                          >
+                            <span className="truncate">{item.label}</span>
+                            {selectedIndicator?.code === item.code && currentView === 'chart' && <ChevronRight size={12} />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              );
+            })
           )}
         </nav>
 
@@ -296,7 +330,17 @@ export const EconomyView: React.FC = () => {
       </aside>
 
       {/* ÁREA PRINCIPAL */}
-      <main className="flex-1 overflow-hidden flex flex-col min-w-0 bg-[#09090b]">
+      <main className="flex-1 overflow-hidden flex flex-col min-w-0 bg-[#09090b] relative">
+        {/* Botão para reabrir sidebar */}
+        {sidebarCollapsed && (
+          <button
+            onClick={() => setSidebarCollapsed(false)}
+            className="absolute top-3 left-3 z-50 p-2 bg-zinc-900 border border-zinc-700 rounded-lg hover:bg-zinc-800 hover:border-emerald-500 text-zinc-400 hover:text-emerald-500 transition-all shadow-lg"
+            title="Mostrar Menu"
+          >
+            <PanelLeft size={16} />
+          </button>
+        )}
         <div className="w-full h-full flex flex-col">
           {currentView === 'dashboard' && (
             <EconomicDashboard

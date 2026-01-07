@@ -90,7 +90,7 @@ interface ValidationResult {
 const runDiagnostics = async (code: number, viewMode: DataViewMode = 'original'): Promise<DiagnosticsResult> => {
     const res = await fetch(`${API_BASE}/api/quant/diagnostics`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ code, view_mode: viewMode })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -100,7 +100,7 @@ const runDiagnostics = async (code: number, viewMode: DataViewMode = 'original')
 const runStructuralBreaks = async (code: number) => {
     const res = await fetch(`${API_BASE}/api/quant/structural-breaks`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ code })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -110,7 +110,7 @@ const runStructuralBreaks = async (code: number) => {
 const runDifferencing = async (code: number, d: number = 1) => {
     const res = await fetch(`${API_BASE}/api/quant/differencing`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ code, d })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -120,7 +120,7 @@ const runDifferencing = async (code: number, d: number = 1) => {
 const runCointegration = async (codes: number[]) => {
     const res = await fetch(`${API_BASE}/api/quant/cointegration`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ codes })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -130,7 +130,7 @@ const runCointegration = async (codes: number[]) => {
 const runLocalProjections = async (codes: number[], shockCode: number, responseCode: number, horizons: number = 12) => {
     const res = await fetch(`${API_BASE}/api/quant/local-projections`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ codes, shock_code: shockCode, response_code: responseCode, horizons })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -140,7 +140,7 @@ const runLocalProjections = async (codes: number[], shockCode: number, responseC
 const runPassThrough = async (baseCode: number, responseCode: number, shockPct: number = 10, periods: number = 12) => {
     const res = await fetch(`${API_BASE}/api/quant/pass-through`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ base_code: baseCode, response_code: responseCode, shock_pct: shockPct, periods })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -150,7 +150,7 @@ const runPassThrough = async (baseCode: number, responseCode: number, shockPct: 
 const runMarkovSwitching = async (code: number, kRegimes: number = 2) => {
     const res = await fetch(`${API_BASE}/api/quant/markov-switching`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ code, k_regimes: kRegimes })
     });
     if (!res.ok) throw new Error(await res.text());
@@ -165,7 +165,7 @@ const runValidation = async (code: number, viewMode: string = 'original', modelT
     try {
         const res = await fetch(`${API_BASE}/api/quant/validate`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: JSON.stringify({ code, model_type: modelType, test_size: testSize, view_mode: viewMode }),
             signal: controller.signal
         });

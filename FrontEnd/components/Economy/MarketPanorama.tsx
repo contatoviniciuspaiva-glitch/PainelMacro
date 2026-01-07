@@ -69,7 +69,9 @@ export const MarketPanorama: React.FC<MarketPanoramaProps> = ({ onSelectIndicato
         const fetchSignals = async () => {
             setLoading(true);
             try {
-                const res = await fetch(`${API_BASE}/api/market-signals`);
+                const res = await fetch(`${API_BASE}/api/market-signals`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
                 if (res.ok) {
                     const data = await res.json();
                     setSignals(data.signals || {});

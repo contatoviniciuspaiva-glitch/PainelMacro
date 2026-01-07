@@ -40,6 +40,7 @@ export interface SeriesConfig {
     labelColor?: string;
     labelFontWeight?: 'normal' | 'bold';
     visible?: boolean;
+    valueFormat?: string; // Formatação personalizada: "0,0.." para milhões, "0,0." para milhares
 
     // --- CAMPOS DE CÁLCULO ---
     isCalculated?: boolean;
@@ -86,6 +87,8 @@ export interface WidgetConfig {
     scatterYMax?: number;
     // Scatter YTD Point
     scatterShowYtd?: boolean;
+    // Scatter Labels (mostrar/ocultar datas)
+    scatterShowLabels?: boolean;
     // Seasonality Specific
     seasShowRealLines?: boolean;
     seasShowAverage?: boolean;
@@ -93,6 +96,12 @@ export interface WidgetConfig {
     seasUseHistoricalAvg?: boolean;
     seasNormalize?: boolean;
     seasYearConfig?: Record<number, YearConfig>; // Configuração específica por ano
+    // Inverter Escala (eixo Y invertido)
+    leftAxisInverted?: boolean;
+    rightAxisInverted?: boolean;
+    // Formatação personalizada (estilo Excel)
+    leftAxisFormat?: string;  // Ex: "0,0.." para milhões
+    rightAxisFormat?: string;
 }
 
 const THEME = {
@@ -106,6 +115,38 @@ const THEME = {
 const LOGO_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgwIiBoZWlnaHQ9IjMyIiB2aWV3Qm94PSIwIDAgMTgwIDMyIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxwYXRoIGQ9Ik0yIDE2SDZMMTAgNkwxOCAyNkwyMiAxNkgyNiIHN0cm9rZT0iIzEwQjk4MSIHN0cm9rZS13aWR0aD0iMyIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cmVjdCB4PSIwLjUiIHk9IjAuNSIgd2lkdGg9IjI4IiBoZWlnaHQ9IjMxIiByeD0iNCIgc3Ryb2tlPSIjMTBCOTgxIiBzdHJva2Utb3BhY2l0eT0iMC4yIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSIzNiIgeT0iMjMiIGZpbGw9IiNGNEY0RjUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiIGZvbnQtd2VpZ2h0PSI4MDAiIGxldHRlci1zcGFjaW5nPSItMC41Ij5QQUlORUw8L3RleHQ+PHRleHQgeD0iMTEwIiB5PSIyMyIgZmlsbD0iIzEwQjk4MSIgZm9udC1mYW1pbHk9Im1vbm9zcGFjZSIgZm9udC1zaXplPSIyMCIgZm9udC13ZWlnaHQ9IjgwMCIgbGV0dGVyLXNwYWNpbmc9Ii0wLjUiPk1BQ1JPPC90ZXh0Pjwvc3ZnPg==';
 
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+/**
+ * Aplica formatação personalizada estilo Excel
+ * Formatos suportados:
+ * - "0,0.." = divide por 1.000.000 (milhões)
+ * - "0,0." = divide por 1.000 (milhares)
+ * - "#,##0" = formatação com separador de milhar
+ * - Qualquer outro = usa toFixed(2)
+ */
+const applyCustomFormat = (val: number, format?: string): string => {
+    if (!format) return val.toFixed(1);
+
+    // Conta o número de pontos no final para determinar divisor
+    const trailingDots = (format.match(/\.+$/)?.[0] || '').length;
+
+    if (trailingDots >= 2) {
+        // Dividir por milhões (cada "." extra divide por 1000)
+        const divisor = Math.pow(1000, trailingDots);
+        return `${(val / divisor).toFixed(1)}Mi`;
+    } else if (trailingDots === 1) {
+        // Dividir por milhares
+        return `${(val / 1000).toFixed(1)}k`;
+    }
+
+    // Formatação padrão com separador de milhar
+    if (format.includes('#,##')) {
+        return val.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+    }
+
+    return val.toFixed(1);
+};
+
 
 interface AdvancedChartWidgetProps {
     config: WidgetConfig;
@@ -179,8 +220,36 @@ const aggregateData = (data: { date: string, value: number }[], granularity: 'mo
     return aggregated.sort((a, b) => parseInt(a.date) - parseInt(b.date));
 };
 
+// FLUXOS FINANCEIROS - Acum12M em valor absoluto (USD milhões), não %
+const CODIGOS_FLUXOS_ACUMULADOS = [
+    22701,  // Transações Correntes (já Acum12M)
+    22707,  // Balança de Bens
+    22708,  // Exportação de Bens
+    22709,  // Importação de Bens
+    22719,  // Balança de Serviços
+    22720,  // Exportação de Serviços
+    22721,  // Importação de Serviços
+    22800,  // Renda Primária
+    22838,  // Renda Secundária
+    22851,  // Conta Capital
+    22863,  // Conta Financeira
+    22865,  // Inv. Direto no Exterior
+    22885,  // IDP Líquido
+    22886,  // IDP Ingressos
+    22887,  // IDP Saídas
+    4144,   // Resultado Primário (R$ milhões)
+    99003,  // TC + IDP (Gap)
+];
+
 const isPercentage = (s: SeriesConfig) => {
+    // CAGED nunca é percentual
     if (s.indicator.code === 28763) return false;
+
+    // Fluxos financeiros em Acum12M são valores absolutos, não %
+    if (s.viewMode === '12m' && CODIGOS_FLUXOS_ACUMULADOS.includes(s.indicator.code)) {
+        return false;
+    }
+
     return ['mom', 'yoy', '12m', 'ytd'].includes(s.viewMode) || s.indicator.unit === '%';
 };
 
@@ -797,7 +866,7 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                                 symbolSize: config.scatterGranularity === 'yearly' ? 12 : 6,
                                 itemStyle: { color: config.themeColor || '#10b981', opacity: 0.8, borderColor: '#fff', borderWidth: 1 },
                                 label: {
-                                    show: true,
+                                    show: config.scatterShowLabels !== false,
                                     formatter: (param: any) => {
                                         const label = param.value[2];
                                         if (config.scatterGranularity === 'yearly') return label.substring(0, 4);
@@ -958,6 +1027,8 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                         else if (chartType === 'area') chartType = 'line';
                         const sIsPct = isPercentage(s);
                         const formatLabel = (val: number) => {
+                            // Usa formato personalizado se definido
+                            if (s.valueFormat) return applyCustomFormat(val, s.valueFormat);
                             if (sIsPct) return `${val.toFixed(2)}%`;
                             if (Math.abs(val) >= 1000) return `${(val / 1000).toFixed(1)}k`;
                             return val.toFixed(1);
@@ -1023,10 +1094,14 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             position: 'left',
                             min: config.leftAxisMin ?? undefined,
                             max: config.leftAxisMax ?? undefined,
+                            inverse: config.leftAxisInverted ?? false,
                             splitLine: { show: config.showGrid, lineStyle: { color: THEME.splitLine, width: 0.5 } },
                             axisLabel: {
                                 color: '#71717a', fontSize: 10, fontFamily: 'monospace', margin: 10,
-                                formatter: (val: number) => isLeftAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(1))
+                                formatter: (val: number) => {
+                                    if (config.leftAxisFormat) return applyCustomFormat(val, config.leftAxisFormat);
+                                    return isLeftAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(1));
+                                }
                             },
                             axisLine: { show: false },
                         }
@@ -1037,10 +1112,14 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             position: 'right',
                             min: config.rightAxisMin ?? undefined,
                             max: config.rightAxisMax ?? undefined,
+                            inverse: config.rightAxisInverted ?? false,
                             splitLine: { show: false, lineStyle: { color: 'transparent', width: 0 } },
                             axisLabel: {
                                 color: '#71717a', fontSize: 10, fontFamily: 'monospace', margin: 10,
-                                formatter: (val: number) => isRightAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(1))
+                                formatter: (val: number) => {
+                                    if (config.rightAxisFormat) return applyCustomFormat(val, config.rightAxisFormat);
+                                    return isRightAxisPct ? `${val.toFixed(1)}%` : (Math.abs(val) >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(1));
+                                }
                             },
                             axisLine: { show: false },
                         });

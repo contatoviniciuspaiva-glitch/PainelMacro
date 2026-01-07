@@ -37,7 +37,7 @@ const runHPFilter = async (code: number, lamb: number) => {
     try {
         const res = await fetch(`${API_BASE}/api/econometrics/hp_filter`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: JSON.stringify({ code, lamb })
         });
         if (!res.ok) {
@@ -55,7 +55,7 @@ const runGranger = async (target: number, predictor: number, lag: number) => {
     try {
         const res = await fetch(`${API_BASE}/api/econometrics/granger`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: JSON.stringify({ target_code: target, predictor_code: predictor, max_lag: lag })
         });
         if (!res.ok) {
@@ -73,7 +73,7 @@ const runGARCH = async (code: number) => {
     try {
         const res = await fetch(`${API_BASE}/api/econometrics/garch`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: JSON.stringify({ code })
         });
         if (!res.ok) {
@@ -196,7 +196,7 @@ export const EconometricLab: React.FC = () => {
         try {
             const res = await fetch(`${API_BASE}/api/econometrics/var_irf`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 body: JSON.stringify({
                     codes: varCodes,
                     shock_idx: 0,
@@ -227,7 +227,7 @@ export const EconometricLab: React.FC = () => {
         try {
             const res = await fetch(`${API_BASE}/api/econometrics/pca`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 body: JSON.stringify({ codes: pcaCodes })
             });
             if (!res.ok) throw new Error(await res.text());

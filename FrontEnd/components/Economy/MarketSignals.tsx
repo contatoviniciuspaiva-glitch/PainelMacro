@@ -52,7 +52,9 @@ export const MarketSignals: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const res = await fetch(`${API_BASE}/api/market-signals`);
+            const res = await fetch(`${API_BASE}/api/market-signals`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
             if (!res.ok) throw new Error('Failed to fetch signals');
             const result = await res.json();
             setData(result);

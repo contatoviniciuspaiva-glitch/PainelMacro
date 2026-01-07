@@ -117,6 +117,7 @@ CODIGOS_ATIVIDADE = [
 
 # --- PIB (TRIMESTRAL) ---
 CODIGOS_PIB = [
+    22099, # PIB Trimestral (Principal) - YoY compara trimestre atual vs mesmo trimestre ano anterior
     22108, # PIB Valor Adicionado
     22109, # PIB Preços Mercado
     22110, # Consumo Famílias
@@ -154,7 +155,14 @@ CODIGOS_AGREGADOS = [1788, 27791, 27810] # Base, M1, M2
 CODIGO_SELIC_ANUALIZADA = 4189
 
 # --- CRÉDITO ---
-CODIGOS_CREDITO_JUROS = [432, 1178] # Meta Selic, Selic Real
+# Grupo 1: Taxas de Juros (já em % a.a.) - MoM e YoY calculados como diferença em p.p.
+CODIGOS_TAXAS_JUROS_PP = [25351, 432]  # ICC, Meta Selic
+
+# Grupo 2: Indicadores de Crédito em % - MoM e YoY calculados com juros compostos (igual inflação)
+CODIGOS_CREDITO_PERCENTUAL = [29035, 29034, 29038, 29037, 21084, 21083, 21082]
+
+# Legado (mantido para compatibilidade)
+CODIGOS_CREDITO_JUROS = [1178]  # Selic Real
 
 # --- SETOR EXTERNO ---
 # GRUPO A - FLUXOS FINANCEIROS (MoM + YoY + Acum12M = SOMA NOMINAL)
@@ -178,15 +186,18 @@ CODIGOS_FLUXOS_FINANCEIROS = [
     # Investimento Direto no Exterior
     22885,  # Investimento Direto no Exterior (USD milhões)
     
-    # Exportações e Importações (Serviços e Bens) - Moved from Stocks to Flows
+    # Exportações e Importações (Serviços e Bens)
     22720,  # Exportações de Serviços (USD)
     22721,  # Importações de Serviços (USD)
     
-    # NOVOS CÓDIGOS FORÇADOS PARA SOMA 12M (04/01)
+    # Fluxos com SOMA 12M
     22701,  # Transações Correntes (Saldo)
     22719,  # Balança de Serviços (Saldo)
     22851,  # Conta Capital
     22863,  # Conta Financeira
+    22800,  # Renda Primária - MOVIDO: era JA_ACUMULADO, agora SOMA
+    22838,  # Renda Secundária - MOVIDO: era JA_ACUMULADO, agora SOMA
+    22865,  # Inv. Direto no Exterior - MOVIDO: era JA_ACUMULADO, agora SOMA
     
     # Resultado Primário (R$ milhões) - já tratado separadamente como CODIGO_RES_PRIMARIO_BRL
 ]
@@ -194,13 +205,7 @@ CODIGOS_FLUXOS_FINANCEIROS = [
 # Códigos que já vem como Acum12M do BCB (não precisam calcular soma)
 # O valor já é o acumulado 12M - apenas calcular YoY sobre ele
 CODIGOS_EXTERNO_JA_ACUMULADOS = [
-    # 22701 removido (agora é FLUXO com SOMA)
-    # 22719 removido (agora é FLUXO com SOMA)
-    22800,  # Renda Primária (já Acum12M)
-    22838,  # Renda Secundária (já Acum12M)
-    # 22863 removido (agora é FLUXO com SOMA)
-    22865,  # Inv. Direto no Exterior (já Acum12M)
-    22885,  # IDP Líquido (já Acum12M) - MANTIDO AQUI (User não pediu alteração explícita para este, pediu para conferir)
+    # 22800, 22838, 22865 REMOVIDOS - agora são fluxos com SOMA
     22886,  # IDP Ingressos (já Acum12M)
     22887,  # IDP Saídas (já Acum12M)
 ]
@@ -219,6 +224,7 @@ CODIGO_DIFERENCIAL_FGV = 43999  # Novo Código Sintético
 # --- CÂMBIO (DÓLAR) ---
 CODIGO_USD_MEDIA = 3698      # Dólar Comercial - Média Mensal
 CODIGO_USD_FECHAMENTO = 3696  # Dólar Comercial - Fim de Período
+CODIGO_USD_24M_FORWARD = 99024  # USDBRL 24M Forward (Sintético) - Look-ahead 24 meses
 
 
 # =============================================================================
@@ -235,9 +241,31 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
     if len(df) < 4: return df
 
     # -------------------------------------------------------------------------
+    # A0. IBC-Br BRUTO (24363) - TRATAMENTO ESPECIAL
+    # Série Bruta (Sem Ajuste Sazonal): Apenas YoY e Acum12M (Soma contra Soma)
+    # NÃO calcular MoM nem 3M/6M nesta série para evitar ruído sazonal
+    # -------------------------------------------------------------------------
+    CODIGO_IBC_BR_BRUTO = 24363
+    if series_code == CODIGO_IBC_BR_BRUTO:
+        # YoY: Comparação do mês atual com o mesmo mês do ano anterior
+        df['yoy'] = df['value'].pct_change(periods=12) * 100
+        
+        # Acum 12M: Soma móvel 12 meses vs soma dos 12 meses anteriores (Soma contra Soma)
+        # Atenção: Não soma porcentagens. Soma os índices brutos.
+        rolling_sum = df['value'].rolling(window=12).sum()
+        df['acum_12m'] = ((rolling_sum / rolling_sum.shift(12)) - 1) * 100
+        
+        # MoM: Variação mês contra mês anterior
+        df['mom'] = df['value'].pct_change(1) * 100
+        
+        # SEM 3M/6M anualizados para esta série
+        df['three_month_annualized'] = None
+        df['six_month_annualized'] = None
+    
+    # -------------------------------------------------------------------------
     # A. PIB E ATIVIDADE (Números Índice / Series Reais)
     # -------------------------------------------------------------------------
-    if (series_code in CODIGOS_PIB) or (series_code in CODIGOS_ATIVIDADE) or (series_code == CODIGO_DIFERENCIAL_FGV):
+    elif (series_code in CODIGOS_PIB) or (series_code in CODIGOS_ATIVIDADE) or (series_code == CODIGO_DIFERENCIAL_FGV):
         media_dias = df['date'].diff().dt.days.mean()
         janela_yoy = 12 
         if media_dias > 80: 
@@ -249,9 +277,17 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         # ÍNDICES NÃO TÊM ACUM12M - não faz sentido acumular um nível/estoque
         df['acum_12m'] = None
         
-        # Exceção: Diferencial FGV usa média móvel para suavização
-        if series_code == CODIGO_DIFERENCIAL_FGV:
-             df['acum_12m'] = df['value'].rolling(12).mean()
+        # IBC-Br (24364): Cálculo de 3M e 6M Anualizados com Média Móvel Suavizada
+        # Metodologia: Comparação de médias móveis para suavizar volatilidade mensal
+        CODIGO_IBC_BR = 24364
+        if series_code == CODIGO_IBC_BR:
+            # 3M Anualizado: Trimestre móvel vs trimestre anterior (anualized ^4)
+            rolling_3m = df['value'].rolling(window=3).mean()
+            df['three_month_annualized'] = ((rolling_3m / rolling_3m.shift(3)) ** 4 - 1) * 100
+            
+            # 6M Anualizado: Semestre vs semestre anterior (anualized ^2)
+            rolling_6m = df['value'].rolling(window=6).mean()
+            df['six_month_annualized'] = ((rolling_6m / rolling_6m.shift(6)) ** 2 - 1) * 100
 
     # -------------------------------------------------------------------------
     # B. INFLAÇÃO
@@ -274,10 +310,11 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df.drop(columns=['fator'], inplace=True)
 
     elif series_code == CODIGO_DIFUSAO:
+        # Difusão: apenas MoM e YoY (sem Acumulado 12M)
         df['mom'] = df['value']
-        df['acum_12m'] = df['value'].rolling(12).mean()
+        df['acum_12m'] = None  # Removido conforme solicitação
         df['gap_hist'] = df['value'].expanding().mean()
-        df['yoy'] = None
+        df['yoy'] = df['value'].pct_change(12) * 100  # YoY: comparação mesmo mês ano anterior
 
     elif series_code == CODIGO_ICBR:
         df['mom'] = df['value'].pct_change(1) * 100
@@ -311,35 +348,53 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['acum_12m'] = None  # PROIBIDO para estoques!
 
     elif series_code == CODIGO_CAGED:
-        # CAGED (Fluxo/Saldo)
-        # Value = Stock. MoM = Diff(Stock) / 1000 = Saldo em Milhares
-        df['mom'] = df['value'].diff(1) / 1000
+        # CAGED (28763) = ESTOQUE TOTAL DE EMPREGOS (NÍVEL, ~49 milhões)
+        # Série é o nível/estoque, não o fluxo mensal!
+        
+        # MoM: Variação percentual mensal do estoque
+        # Ex: ((49.1M / 49.0M) - 1) * 100 = +0.20%
+        df['mom'] = df['value'].pct_change(1) * 100
+        
+        # YoY: Crescimento percentual do estoque vs mesmo mês ano anterior
+        # Ex: ((49.5M / 48M) - 1) * 100 = +3.12%
         df['yoy'] = df['value'].pct_change(12) * 100
+        
+        # Acum12M: DESATIVADO - não faz sentido somar estoque
         df['acum_12m'] = None
         
-        # Annualized based on FLOW (Saldo)
-        # Saldo Médio Mensal (Milhares) * 12 = Pace Anual (Milhares)
-        df['three_month_annualized'] = df['mom'].rolling(3).mean() * 12
-        df['six_month_annualized'] = df['mom'].rolling(6).mean() * 12
+        # 3M Annualized: Taxa de crescimento anualizada (compound growth rate)
+        # Fórmula: ((Estoque_Atual / Estoque_T-3)^4 - 1) * 100
+        df['three_month_annualized'] = ((df['value'] / df['value'].shift(3)) ** 4 - 1) * 100
+        
+        # 6M Annualized: Taxa de crescimento anualizada semestral
+        # Fórmula: ((Estoque_Atual / Estoque_T-6)^2 - 1) * 100
+        df['six_month_annualized'] = ((df['value'] / df['value'].shift(6)) ** 2 - 1) * 100
 
     elif series_code in CODIGOS_RENDA:
-        df['mom'] = df['value'].pct_change(1)
-        df['yoy'] = df['value'].pct_change(12)
+        # RENDA: MoM e YoY em percentual
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None
 
     # -------------------------------------------------------------------------
     # D. POLÍTICA FISCAL
     # -------------------------------------------------------------------------
     elif series_code == CODIGO_DIVIDA_BRUTA_BRL:
-        df['mom'] = df['value'].pct_change(1)
-        df['yoy'] = df['value'].pct_change(12)
+        df['mom'] = df['value'].pct_change(1) * 100  # Corrigido: multiplicar por 100
+        df['yoy'] = df['value'].pct_change(12) * 100  # Corrigido: multiplicar por 100
         df['acum_12m'] = None
 
     elif series_code in CODIGOS_DIVIDA_PIB:
-        # DÍVIDA/PIB: Ratio → MoM + YoY (SEM Acum12M)
+        # DÍVIDA/PIB: Ratio → MoM + YoY + 3M/6M Ann. (SEM Acum12M)
         df['mom'] = df['value'].pct_change(1) * 100
         df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None  # PROIBIDO para ratios!
+        
+        # 3M Anualizado: ((Valor_Atual / Valor_3m_atrás)^4 - 1) * 100
+        df['three_month_annualized'] = ((df['value'] / df['value'].shift(3)) ** 4 - 1) * 100
+        
+        # 6M Anualizado: ((Valor_Atual / Valor_6m_atrás)^2 - 1) * 100
+        df['six_month_annualized'] = ((df['value'] / df['value'].shift(6)) ** 2 - 1) * 100
 
     elif series_code == CODIGO_RES_PRIMARIO_BRL:
         # RESULTADO PRIMÁRIO (R$): Fluxo Financeiro → MoM + YoY + Acum12M (SOMA)
@@ -348,22 +403,44 @@ def calcular_metricas_corretas(df_input, series_code, tipo_dado):
         df['acum_12m'] = df['value'].rolling(window=12, min_periods=12).sum()
 
     elif series_code == CODIGO_RES_PRIMARIO_PIB:
-        # User requested MoM and YoY (03/01)
-        df['value'] = df['value'] * -1
+        # Resultado Primário/PIB: MoM + YoY + 3M/6M Ann.
+        df['value'] = df['value'] * -1  # Inversão existente
         df['mom'] = df['value'].pct_change(1) * 100
         df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None
+        
+        # 3M Anualizado: ((Valor_Atual / Valor_3m_atrás)^4 - 1) * 100
+        df['three_month_annualized'] = ((df['value'] / df['value'].shift(3)) ** 4 - 1) * 100
+        
+        # 6M Anualizado: ((Valor_Atual / Valor_6m_atrás)^2 - 1) * 100
+        df['six_month_annualized'] = ((df['value'] / df['value'].shift(6)) ** 2 - 1) * 100
 
     # -------------------------------------------------------------------------
     # E. AGREGADOS MONETÁRIOS
     # -------------------------------------------------------------------------
     elif series_code in CODIGOS_AGREGADOS:
-        df['mom'] = df['value'].pct_change(1)
-        df['yoy'] = df['value'].pct_change(12)
+        df['mom'] = df['value'].pct_change(1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
         df['acum_12m'] = None
 
     elif series_code == CODIGO_SELIC_ANUALIZADA:
         df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
+
+    # Grupo 1: Taxas de Juros (já em % a.a.) - MoM e YoY como diferença em p.p.
+    elif series_code in CODIGOS_TAXAS_JUROS_PP:
+        # MoM: Valor_Atual - Valor_Mês_Anterior (em p.p.)
+        df['mom'] = df['value'].diff(1)
+        # YoY: Valor_Atual - Valor_Ano_Anterior (em p.p.)
+        df['yoy'] = df['value'].diff(12)
+        df['acum_12m'] = None
+    
+    # Grupo 2: Indicadores de Crédito em % - Variação percentual simples
+    elif series_code in CODIGOS_CREDITO_PERCENTUAL:
+        # MoM: ((Valor Atual / Valor Anterior) - 1) * 100
+        df['mom'] = df['value'].pct_change(1) * 100
+        # YoY: ((Valor Atual / Valor 12 meses atrás) - 1) * 100
+        df['yoy'] = df['value'].pct_change(12) * 100
+        df['acum_12m'] = None
 
     elif series_code in CODIGOS_CREDITO_JUROS:
         df['mom'] = None; df['yoy'] = None; df['acum_12m'] = None
@@ -615,6 +692,67 @@ def processar_diferencial_fgv(conn):
 
     except Exception as e:
         print(f"   [ERROR] Erro Diferencial FGV: {e}")
+
+
+def processar_usdbrl_24m_forward(conn):
+    """
+    Calcula USDBRL 24M Forward: Variação % entre cotação atual e 24 meses à frente.
+    
+    Fórmula: ((Preço_Futuro / Preço_Atual) - 1) * 100
+    
+    Usa shift(-24) para trazer o valor do futuro para a linha atual.
+    As últimas 24 linhas resultarão em NaN (esperado).
+    """
+    print("[INFO] Calculando USDBRL 24M Forward (99024)...")
+    try:
+        # Busca dados do USD (usando fechamento - 3696)
+        query = """
+            SELECT date, value FROM economic_data 
+            WHERE series_code = 3696
+            ORDER BY date
+        """
+        df = pd.read_sql(query, conn)
+        
+        if df.empty:
+            print("   [WARN] Sem dados de USD (3698).")
+            return
+        
+        df['date'] = pd.to_datetime(df['date'])
+        df = df.sort_values('date')
+        
+        # Calcular o valor 24 meses à frente (shift negativo = look-ahead)
+        future_price = df['value'].shift(-24)
+        
+        # Calcular variação % ((Futuro / Atual) - 1) * 100
+        df['usdbrl_24m_fwd'] = ((future_price / df['value']) - 1) * 100
+        
+        # Preparar para inserção - APENAS registros válidos (não NaN)
+        df_final = df[['date', 'usdbrl_24m_fwd']].copy()
+        df_final = df_final.rename(columns={'usdbrl_24m_fwd': 'value'})
+        # Filtra apenas onde temos cálculo válido
+        df_final = df_final.dropna(subset=['value'])
+        df_final = df_final.replace({np.inf: None, -np.inf: None})
+        
+        cur = conn.cursor()
+        
+        # Limpa dados antigos primeiro
+        cur.execute("DELETE FROM economic_data WHERE series_code = %s", (CODIGO_USD_24M_FORWARD,))
+        
+        count = 0
+        for _, row in df_final.iterrows():
+            if row['value'] is not None:
+                q = """
+                    INSERT INTO economic_data (date, series_code, value)
+                    VALUES (%s, %s, %s);
+                """
+                cur.execute(q, (row['date'], CODIGO_USD_24M_FORWARD, row['value']))
+                count += 1
+        
+        conn.commit()
+        print(f"   [OK] USDBRL 24M Forward calculado ({count} registros válidos).")
+        
+    except Exception as e:
+        print(f"   [ERROR] Erro USDBRL 24M Forward: {e}")
 
 
 # =============================================================================
@@ -925,6 +1063,7 @@ def run_etl():
         processar_nucleo_composto(conn)
         processar_externo_composto(conn)
         processar_diferencial_fgv(conn)
+        processar_usdbrl_24m_forward(conn)
         
         # --- ATUALIZA TABELA CONSOLIDADA ANUAL ---
         refresh_analytics_scatter_annual(conn)

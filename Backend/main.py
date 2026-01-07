@@ -41,7 +41,8 @@ from config.database import engine, supabase_client
 from config.security import (
     RateLimitMiddleware,
     SecurityHeadersMiddleware,
-    RequestLoggingMiddleware
+    RequestLoggingMiddleware,
+    APIProtectionMiddleware
 )
 
 # Importa routers de domínios
@@ -69,12 +70,14 @@ app.add_middleware(
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],  # Restringe métodos
-    allow_headers=["Content-Type", "Authorization", "X-API-Key"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Key", "X-Requested-With"],
 )
 
 # Security Middlewares (ordem importa: primeiro a entrar, último a sair)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(APIProtectionMiddleware)
+print("[SECURITY] API Protection ATIVADO (Origin + X-Requested-With)")
 
 # Rate Limiting (pode ser desabilitado via env para testes)
 if settings.RATE_LIMIT_ENABLED:

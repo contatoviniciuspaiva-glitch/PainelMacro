@@ -37,7 +37,6 @@ from starlette.responses import Response, JSONResponse
 
 # Domínios permitidos para CORS (produção + desenvolvimento)
 ALLOWED_ORIGINS: List[str] = [
-    "https://api-painel-invest.onrender.com",
     "https://painelmacro.vercel.app",
     "https://painelmacro.com",
     "http://localhost:5173",
@@ -46,9 +45,9 @@ ALLOWED_ORIGINS: List[str] = [
 ]
 
 # Rate Limiting
-RATE_LIMIT_REQUESTS = 60  # requests
-RATE_LIMIT_WINDOW = 60    # seconds
-RATE_LIMIT_ADMIN = 5      # requests per minute for admin endpoints
+RATE_LIMIT_REQUESTS = 120  # requests (increased from 60 for dashboard load)
+RATE_LIMIT_WINDOW = 60     # seconds
+RATE_LIMIT_ADMIN = 5       # requests per minute for admin endpoints
 
 # Valores permitidos para parâmetros comuns
 ALLOWED_PERIODOS = {"all", "1y", "5y", "10y", "ytd", "1m", "3m", "6m"}
@@ -523,6 +522,94 @@ class ScrapingProtectionMiddleware(BaseHTTPMiddleware):
                         "status": "error",
                         "message": "Acesso temporariamente bloqueado. Contate o suporte.",
                         "code": "SCRAPING_DETECTED"
+                    }
+                )
+        
+        return await call_next(request)
+
+
+# =============================================================================
+# 10. API PROTECTION MIDDLEWARE
+# =============================================================================
+
+class APIProtectionMiddleware(BaseHTTPMiddleware):
+    """
+    Protege endpoints de dados contra acesso não autorizado.
+    
+    Impede que usuários acessem a API diretamente via curl/Postman
+    copiando URLs do Network tab do navegador.
+    
+    Validações:
+    1. Origin/Referer deve ser de domínio permitido
+    2. Header X-Requested-With deve estar presente (XMLHttpRequest)
+    """
+    
+    # Endpoints que requerem proteção
+    PROTECTED_PREFIXES = [
+        "/api/indicadores",
+        "/api/calendar", 
+        "/api/news",
+        "/api/radar-fed",
+        "/api/morning-call",
+        "/painel",
+        "/api/quant",
+        "/api/econometrics",
+        "/economy/"
+    ]
+    
+    # Endpoints públicos (não protegidos)
+    PUBLIC_ENDPOINTS = [
+        "/docs",
+        "/redoc", 
+        "/openapi.json",
+        "/health",
+        "/"
+    ]
+    
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        method = request.method
+        
+        # Permite sempre requisições OPTIONS (preflight CORS)
+        if method == "OPTIONS":
+            return await call_next(request)
+        
+        # Verifica se é endpoint público
+        if path in self.PUBLIC_ENDPOINTS:
+            return await call_next(request)
+        
+        # Verifica se é endpoint protegido
+        is_protected = any(path.startswith(p) for p in self.PROTECTED_PREFIXES)
+        
+        if is_protected:
+            # 1. Valida Origin ou Referer
+            origin = request.headers.get("Origin", "")
+            referer = request.headers.get("Referer", "")
+            
+            origin_valid = any(origin.startswith(o) for o in ALLOWED_ORIGINS)
+            referer_valid = any(referer.startswith(o) for o in ALLOWED_ORIGINS)
+            
+            if not (origin_valid or referer_valid):
+                print(f"[SECURITY] 🚫 Acesso bloqueado - Origin inválido: {origin or referer or 'VAZIO'} | Path: {path}")
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "status": "error",
+                        "message": "Acesso não autorizado. Use o site oficial.",
+                        "code": "INVALID_ORIGIN"
+                    }
+                )
+            
+            # 2. Valida X-Requested-With (proteção anti-CSRF e anti-scraping)
+            x_requested = request.headers.get("X-Requested-With", "")
+            if x_requested != "XMLHttpRequest":
+                print(f"[SECURITY] 🚫 Acesso bloqueado - X-Requested-With ausente | Origin: {origin} | Path: {path}")
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "status": "error", 
+                        "message": "Requisição inválida.",
+                        "code": "MISSING_XHR_HEADER"
                     }
                 )
         

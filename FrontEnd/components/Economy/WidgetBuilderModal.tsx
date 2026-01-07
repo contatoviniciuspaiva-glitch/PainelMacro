@@ -568,6 +568,21 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                                 ))}
                                                             </select>
                                                         </div>
+
+                                                        {/* Toggle Labels para Mensal */}
+                                                        <div className="mt-2">
+                                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={config.scatterShowLabels ?? true}
+                                                                    onChange={(e) => setConfig(prev => ({ ...prev, scatterShowLabels: e.target.checked }))}
+                                                                    className="accent-emerald-500 w-4 h-4 rounded border-zinc-700 bg-zinc-800"
+                                                                />
+                                                                <span className="text-xs text-zinc-300">
+                                                                    Mostrar datas nos pontos
+                                                                </span>
+                                                            </label>
+                                                        </div>
                                                     </div>
                                                 )}
 
@@ -689,6 +704,21 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                                 />
                                                                 <span className="text-xs text-zinc-300">
                                                                     Destacar ponto <span className="text-amber-500 font-bold">{new Date().getFullYear()} YTD</span>
+                                                                </span>
+                                                            </label>
+                                                        </div>
+
+                                                        {/* Toggle Labels (Datas) */}
+                                                        <div className="mt-2">
+                                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={config.scatterShowLabels ?? true}
+                                                                    onChange={(e) => setConfig(prev => ({ ...prev, scatterShowLabels: e.target.checked }))}
+                                                                    className="accent-emerald-500 w-4 h-4 rounded border-zinc-700 bg-zinc-800"
+                                                                />
+                                                                <span className="text-xs text-zinc-300">
+                                                                    Mostrar datas nos pontos
                                                                 </span>
                                                             </label>
                                                         </div>
@@ -869,6 +899,18 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                                 </select>
                                                             </div>
 
+                                                            {/* Formatação de Valores */}
+                                                            <div className="col-span-2">
+                                                                <label className="text-[9px] text-zinc-500 uppercase block mb-1">Formato Valor (ex: 0,0.. = Mi)</label>
+                                                                <input
+                                                                    type="text"
+                                                                    value={s.valueFormat || ''}
+                                                                    onChange={(e) => handleSeriesChange(realIndex, 'valueFormat', e.target.value || undefined)}
+                                                                    placeholder="Auto (0,0.. = milhões)"
+                                                                    className="w-full bg-black border border-zinc-700 rounded text-[10px] text-zinc-300 px-2 py-1 outline-none focus:border-emerald-500"
+                                                                />
+                                                            </div>
+
                                                         </div>
                                                     </div>
                                                 );
@@ -946,28 +988,40 @@ export const WidgetBuilderModal: React.FC<WidgetBuilderModalProps> = ({
                                                     <div className="p-2 bg-black/40 rounded border border-zinc-800">
                                                         <div className="flex justify-between items-center mb-2">
                                                             <span className="text-[10px] font-bold text-zinc-300">Eixo Esquerdo</span>
-                                                            <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
-                                                                <input type="checkbox" checked={config.leftAxisLog} onChange={(e) => setConfig(p => ({ ...p, leftAxisLog: e.target.checked }))} /> Logarítmico
-                                                            </label>
+                                                            <div className="flex gap-3">
+                                                                <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
+                                                                    <input type="checkbox" checked={config.leftAxisLog} onChange={(e) => setConfig(p => ({ ...p, leftAxisLog: e.target.checked }))} /> Log
+                                                                </label>
+                                                                <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
+                                                                    <input type="checkbox" checked={config.leftAxisInverted} onChange={(e) => setConfig(p => ({ ...p, leftAxisInverted: e.target.checked }))} /> Inverter
+                                                                </label>
+                                                            </div>
                                                         </div>
-                                                        <div className="flex gap-2">
+                                                        <div className="flex gap-2 mb-2">
                                                             <input type="number" placeholder="Min" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.leftAxisMin ?? ''} onChange={(e) => setConfig(p => ({ ...p, leftAxisMin: e.target.value ? Number(e.target.value) : undefined }))} />
                                                             <input type="number" placeholder="Max" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.leftAxisMax ?? ''} onChange={(e) => setConfig(p => ({ ...p, leftAxisMax: e.target.value ? Number(e.target.value) : undefined }))} />
                                                         </div>
+                                                        <input type="text" placeholder="Formato (ex: 0,0.. para Mi)" className="w-full bg-zinc-900 border border-zinc-700 text-white text-[10px] px-2 py-1 rounded" value={config.leftAxisFormat ?? ''} onChange={(e) => setConfig(p => ({ ...p, leftAxisFormat: e.target.value || undefined }))} />
                                                     </div>
 
                                                     {/* Eixo Direito */}
                                                     <div className="p-2 bg-black/40 rounded border border-zinc-800">
                                                         <div className="flex justify-between items-center mb-2">
                                                             <span className="text-[10px] font-bold text-zinc-300">Eixo Direito</span>
-                                                            <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
-                                                                <input type="checkbox" checked={config.rightAxisLog} onChange={(e) => setConfig(p => ({ ...p, rightAxisLog: e.target.checked }))} /> Logarítmico
-                                                            </label>
+                                                            <div className="flex gap-3">
+                                                                <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
+                                                                    <input type="checkbox" checked={config.rightAxisLog} onChange={(e) => setConfig(p => ({ ...p, rightAxisLog: e.target.checked }))} /> Log
+                                                                </label>
+                                                                <label className="flex items-center gap-1 text-[9px] text-zinc-500 cursor-pointer">
+                                                                    <input type="checkbox" checked={config.rightAxisInverted} onChange={(e) => setConfig(p => ({ ...p, rightAxisInverted: e.target.checked }))} /> Inverter
+                                                                </label>
+                                                            </div>
                                                         </div>
-                                                        <div className="flex gap-2">
+                                                        <div className="flex gap-2 mb-2">
                                                             <input type="number" placeholder="Min" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.rightAxisMin ?? ''} onChange={(e) => setConfig(p => ({ ...p, rightAxisMin: e.target.value ? Number(e.target.value) : undefined }))} />
                                                             <input type="number" placeholder="Max" className="w-full bg-zinc-900 border border-zinc-700 text-white text-xs px-2 py-1 rounded" value={config.rightAxisMax ?? ''} onChange={(e) => setConfig(p => ({ ...p, rightAxisMax: e.target.value ? Number(e.target.value) : undefined }))} />
                                                         </div>
+                                                        <input type="text" placeholder="Formato (ex: 0,0.. para Mi)" className="w-full bg-zinc-900 border border-zinc-700 text-white text-[10px] px-2 py-1 rounded" value={config.rightAxisFormat ?? ''} onChange={(e) => setConfig(p => ({ ...p, rightAxisFormat: e.target.value || undefined }))} />
                                                     </div>
                                                 </div>
                                             </div>

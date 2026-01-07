@@ -68,34 +68,37 @@ export const MENU_STRUCTURE: MacroCategory[] = [
     category: "ATIVIDADE",
     icon: Activity,
     items: [
-      { label: "Volume de Serviços", code: 23982, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL"], unit: "pts" },
-      { label: "Volume Nominal de Serviços", code: 21637, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL"], unit: "pts" },
-      { label: "Produção Industrial (Dessaz)", code: 28503, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "pts" },
-      { label: "Vendas no Varejo (Dessaz)", code: 28473, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "pts" },
-      { label: "Comércio Ampliado (Dessaz)", code: 28485, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "pts" },
-      { label: "IBC-Br com Ajuste", code: 24364, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "pts" },
-      { label: "IBC-Br Sem Ajuste", code: 24363, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "12M", "MOM", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "pts" },
-      { label: "Confiança Consumidor", code: 4393, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "pts" },
-      { label: "Expectativas Futuras", code: 4395, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "pts" },
-      { label: "Diferencial de Expectativas (FGV)", code: 43999, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "pts" }
+      { label: "Volume de Serviços", code: 23982, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL"], unit: "Índice" },
+      { label: "Volume Nominal de Serviços", code: 21637, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL"], unit: "Índice" },
+      { label: "Produção Industrial (Dessaz)", code: 28503, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Índice" },
+      { label: "Vendas no Varejo (Dessaz)", code: 28473, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Índice" },
+      { label: "Comércio Ampliado (Dessaz)", code: 28485, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Índice" },
+      { label: "IBC-Br com Ajuste", code: 24364, defaultView: "MOM", allowedViews: ["MOM", "YOY", "12M", "MENSAL", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Índice" },
+      { label: "IBC-Br Sem Ajuste", code: 24363, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "12M", "MOM", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Índice" },
+      { label: "Confiança Consumidor", code: 4393, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "Pts" },
+      { label: "Condições Atuais", code: 4394, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "Pts" },
+      { label: "Expectativas Futuras", code: 4395, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "Pts" },
+      { label: "Diferencial de Expectativas (FGV)", code: 43999, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "Pts" }
     ]
   },
   {
     category: "PIB",
     icon: Layers,
     items: [
-      { label: "PIB (Valor Add.)", code: 22108, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "PIB (Preços Mercado)", code: 22109, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Consumo Famílias", code: 22110, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Gastos Governo", code: 22111, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "FBCF (Investimento)", code: 22113, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Exportações (PIB)", code: 22114, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Importações (PIB)", code: 22115, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Agropecuária", code: 22105, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Indústria", code: 22106, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" },
-      { label: "Serviços (PIB)", code: 22107, defaultView: "YOY", allowedViews: ["YOY", "MENSAL", "YTD"], unit: "index" }
+      { label: "PIB Trimestral", code: 22099, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "PIB (Valor Add.)", code: 22108, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "PIB (Preços Mercado)", code: 22109, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Consumo Famílias", code: 22110, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Gastos Governo", code: 22111, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "FBCF (Investimento)", code: 22113, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Exportações (PIB)", code: 22114, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Importações (PIB)", code: 22115, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Agropecuária", code: 22105, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Indústria", code: 22106, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" },
+      { label: "Serviços (PIB)", code: 22107, defaultView: "YOY", allowedViews: ["YOY", "MOM", "MENSAL", "YTD"], unit: "Índice" }
     ]
   },
+
   {
     category: "INFLAÇÃO",
     icon: TrendingUp,
@@ -105,7 +108,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "Banda Inferior", code: 93523, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Banda Superior", code: 93522, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "IPCA-15", code: 7478, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
-      { label: "Índice de Difusão", code: 21379, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Índice de Difusão", code: 21379, defaultView: "MENSAL", allowedViews: ["MENSAL", "MOM", "YOY"], unit: "%" },
       { label: "Núcleo (IPCA-MS)", code: 4466, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
       { label: "Núcleo (IPCA-EX0)", code: 11427, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
       { label: "Núcleo (IPCA-DP)", code: 16122, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
@@ -125,7 +128,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "IPCA Educação", code: 1643, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "%" },
       { label: "Núcleo IPC-Br (FGV)", code: 4467, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "%" },
       { label: "IGP-M", code: 189, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY", "12M"], unit: "%" },
-      { label: "IC-Br (Commodities)", code: 27574, defaultView: "MOM", allowedViews: ["MOM", "YOY", "MENSAL"], unit: "pts" }
+      { label: "IC-Br (Commodities)", code: 27574, defaultView: "MOM", allowedViews: ["MOM", "YOY", "MENSAL"], unit: "Índice" }
     ]
   },
   {
@@ -134,7 +137,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
     items: [
       { label: "Taxa de Desemprego", code: 24369, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Pessoas Ocupadas", code: 24379, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "Mil" },
-      { label: "Saldo de Empregos (Caged)", code: 28763, defaultView: "12M", allowedViews: ["MENSAL", "12M", "YTD", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Vagas" },
+      { label: "Estoque de Empregos (Novo CAGED)", code: 28763, defaultView: "MENSAL", allowedViews: ["MENSAL", "MOM", "YOY", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "Vagas" },
       { label: "Renda Real (Carteira)", code: 24382, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$" },
       { label: "Renda Setor Privado", code: 24385, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$" }
     ]
@@ -143,11 +146,11 @@ export const MENU_STRUCTURE: MacroCategory[] = [
     category: "FISCAL",
     icon: Landmark,
     items: [
-      { label: "Dívida Bruta (R$)", code: 13761, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "R$ Mi" },
-      { label: "Dívida Bruta/PIB", code: 13762, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
-      { label: "Dívida Líquida/PIB", code: 4513, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Dívida Bruta (R$)", code: 13761, defaultView: "MENSAL", allowedViews: ["MENSAL", "MOM", "YOY"], unit: "R$ Mi" },
+      { label: "Dívida Bruta/PIB", code: 13762, defaultView: "MENSAL", allowedViews: ["MENSAL", "MOM", "YOY", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
+      { label: "Dívida Líquida/PIB", code: 4513, defaultView: "MENSAL", allowedViews: ["MENSAL", "MOM", "YOY", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" },
       { label: "Resultado Primário (R$)", code: 4144, defaultView: "12M", allowedViews: ["MENSAL", "12M", "YTD"], unit: "R$ Mi" },
-      { label: "Resultado Primário/PIB", code: 5793, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" }
+      { label: "Resultado Primário/PIB", code: 5793, defaultView: "MENSAL", allowedViews: ["MENSAL", "MOM", "YOY", "3M_ANUALIZADO", "6M_ANUALIZADO"], unit: "%" }
     ]
   },
   {
@@ -158,7 +161,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "Saldo Crédito PJ", code: 20540, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$ Mi" },
       { label: "Saldo Crédito PF", code: 20541, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$ Mi" },
       { label: "Concessão de Crédito", code: 20631, defaultView: "12M", allowedViews: ["MENSAL", "12M", "YTD"], unit: "R$ Mi" },
-      { label: "Custo do Crédito (ICC)", code: 25351, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Custo do Crédito (ICC)", code: 25351, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "% a.a." },
       { label: "Inadimplência Total", code: 21082, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Inadimplência PJ", code: 21083, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Inadimplência PF", code: 21084, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
@@ -166,7 +169,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "Comprom. Renda (Ex-Hab)", code: 29035, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Endividamento Famílias", code: 29037, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
       { label: "Endivid. Fam (Ex-Hab)", code: 29038, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
-      { label: "Meta Selic", code: 432, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" },
+      { label: "Meta Selic", code: 432, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "% a.a." },
       { label: "Selic Real (Ex-Ante)", code: 1178, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" }
     ]
   },
@@ -177,7 +180,7 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "Base Monetária", code: 1788, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$ Mil" },
       { label: "M1", code: 27791, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$ Mil" },
       { label: "M2", code: 27810, defaultView: "MENSAL", allowedViews: ["MENSAL", "YOY"], unit: "R$ Mil" },
-      { label: "Selic Mensal Anualizada", code: 4189, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" }
+      { label: "Selic Mensal Anualizada", code: 4189, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "% a.a." }
     ]
   },
   {
@@ -204,7 +207,8 @@ export const MENU_STRUCTURE: MacroCategory[] = [
       { label: "IDP - Saídas", code: 22887, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
       { label: "Inv. Direto no Exterior", code: 22865, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
       { label: "Reservas Internacionais", code: 3546, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "US$ Mi" },
-      { label: "Transações Correntes + IDP (Gap)", code: 99003, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" }
+      { label: "Transações Correntes + IDP (Gap)", code: 99003, defaultView: "12M", allowedViews: ["MENSAL", "12M"], unit: "US$ Mi" },
+      { label: "USDBRL 24M Forward", code: 99024, defaultView: "MENSAL", allowedViews: ["MENSAL"], unit: "%" }
     ]
   }
 ];

@@ -100,6 +100,9 @@ const DRAWING_TOOLS = [
     { id: 'arrow', icon: ArrowUpRight, label: 'Seta' },
 ];
 
+// Tickers trimestrais que devem exibir QoQ em vez de MoM
+const QUARTERLY_TICKERS = [22099, 22108, 22109, 22107, 22114, 22115, 22105, 22106, 22110, 22111, 22113];
+
 const LINE_COLORS = [
     '#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6',
     '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#6366f1'
@@ -1118,7 +1121,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         >
                             <option value="value">Padrão</option>
                             {mainData.some(d => d.mom !== undefined && d.mom !== null) && (
-                                <option value="mom">MoM %</option>
+                                <option value="mom">{selectedIndicator && QUARTERLY_TICKERS.includes(selectedIndicator.code) ? 'QoQ %' : 'MoM %'}</option>
                             )}
                             {mainData.some(d => d.yoy !== undefined && d.yoy !== null) && (
                                 <option value="yoy">YoY %</option>
@@ -1441,9 +1444,11 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                                                         return (
                                                             <div
-                                                                key={code}
                                                                 className={`grid grid-cols-5 gap-1 px-2 py-2 text-[10px] hover:bg-zinc-800/50 transition-colors cursor-pointer border-b border-zinc-800/20 last:border-0 relative group ${selectedIndicator?.code === code ? 'bg-emerald-500/10 border-l-2 border-emerald-500 pl-[6px]' : ''}`}
-                                                                onClick={() => { setSelectedIndicator(ind); loadMainData(ind); }}
+                                                                onClick={() => {
+                                                                    setSelectedIndicator(ind);
+                                                                    loadMainData(ind);
+                                                                }}
                                                             >
                                                                 <span className="col-span-2 text-left truncate text-zinc-300 font-medium">
                                                                     {ind.label.substring(0, 15)}

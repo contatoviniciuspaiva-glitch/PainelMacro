@@ -23,7 +23,10 @@ import { Brain, Sparkles, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react
 import { GoogleGenAI } from "@google/genai";
 import { getMarketSnapshot } from '../../services/api';
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Inicializa IA (opcional - não quebra app se chave não existir)
+// @ts-ignore - Vite env
+const geminiApiKey = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_GEMINI_API_KEY : null;
+const ai = geminiApiKey ? new GoogleGenAI({ apiKey: geminiApiKey }) : null;
 
 export const DailyBriefing: React.FC = () => {
   const [summary, setSummary] = useState<string>('');
@@ -46,18 +49,24 @@ export const DailyBriefing: React.FC = () => {
     const cachedSummary = localStorage.getItem(cacheKey);
 
     if (cachedSummary) {
-        console.log("💾 Carregando Morning Call do Cache (Zero Latência)");
-        setSummary(cachedSummary);
-        setLoading(false);
+      console.log("💾 Carregando Morning Call do Cache (Zero Latência)");
+      setSummary(cachedSummary);
+      setLoading(false);
     } else {
-        console.log("🤖 Cache vazio. Iniciando geração IA...");
-        generateBriefing(cacheKey);
+      console.log("🤖 Cache vazio. Iniciando geração IA...");
+      generateBriefing(cacheKey);
     }
   }, []);
 
   const generateBriefing = async (cacheKey?: string) => {
+    if (!ai) {
+      console.warn('[DailyBriefing] IA desabilitada - VITE_GEMINI_API_KEY não configurado');
+      setSummary('Configure VITE_GEMINI_API_KEY para ativar análises de IA.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    setIsExpanded(false); 
+    setIsExpanded(false);
 
     try {
       // 1. Data Layer: Busca o Snapshot do Mercado
@@ -65,7 +74,7 @@ export const DailyBriefing: React.FC = () => {
 
       // 2. AI Layer: Engenharia de Prompt (Robô Jornalista)
       const prompt = `
-        Aja como um Estrategista Chefe de Investimentos do 'PainelInvest'.
+        Aja como um Estrategista Chefe de Investimentos do 'PainelMacro'.
         Hoje é ${new Date().toLocaleDateString('pt-BR')}.
 
         Analise os seguintes dados de mercado em tempo real (JSON):
@@ -89,16 +98,16 @@ export const DailyBriefing: React.FC = () => {
         model: 'gemini-3-flash-preview',
         contents: prompt,
         config: {
-            temperature: 0.4
+          temperature: 0.4
         }
       });
 
       const text = response.text || "Análise indisponível no momento.";
       setSummary(text);
-      
+
       // 3. Persistência: Salva no Cache
       if (cacheKey) {
-          localStorage.setItem(cacheKey, text);
+        localStorage.setItem(cacheKey, text);
       }
 
     } catch (error) {
@@ -114,7 +123,7 @@ export const DailyBriefing: React.FC = () => {
     if (!text) return null;
 
     const lines = text.split('\n');
-    
+
     return lines.map((line, index) => {
       // Processa Negrito (**texto**)
       const processBold = (content: string) => {
@@ -135,10 +144,10 @@ export const DailyBriefing: React.FC = () => {
           </h4>
         );
       }
-      
+
       // Título Principal (Emoji)
       if (index === 0 && (line.includes('🌞') || line.includes('☕') || line.includes('📊'))) {
-           return <h3 key={index} className="text-lg font-bold text-white mb-3">{line}</h3>
+        return <h3 key={index} className="text-lg font-bold text-white mb-3">{line}</h3>
       }
 
       // Listas (* ou -)
@@ -166,7 +175,7 @@ export const DailyBriefing: React.FC = () => {
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-lg overflow-hidden shadow-lg w-full flex flex-col transition-all duration-300">
-      
+
       {/* Cabeçalho Fixo */}
       <div className="bg-slate-950/50 p-4 border-b border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -180,14 +189,14 @@ export const DailyBriefing: React.FC = () => {
             <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Inteligência Artificial</p>
           </div>
         </div>
-        
-        <button 
+
+        <button
           onClick={() => {
-              // Força regeração (limpa cache)
-              const today = new Date().toISOString().split('T')[0];
-              localStorage.removeItem(`morning_call_${today}`);
-              generateBriefing(`morning_call_${today}`);
-          }} 
+            // Força regeração (limpa cache)
+            const today = new Date().toISOString().split('T')[0];
+            localStorage.removeItem(`morning_call_${today}`);
+            generateBriefing(`morning_call_${today}`);
+          }}
           disabled={loading}
           className="text-slate-500 hover:text-white transition-colors p-2 hover:bg-slate-800 rounded-full"
           title="Regerar Análise (Limpar Cache)"
@@ -222,7 +231,7 @@ export const DailyBriefing: React.FC = () => {
 
       {/* Botão de Expandir/Recolher */}
       {!loading && (
-        <button 
+        <button
           onClick={() => setIsExpanded(!isExpanded)}
           className="w-full py-2 bg-slate-950 border-t border-slate-800 text-xs text-slate-400 hover:text-emerald-400 hover:bg-slate-900 transition-colors flex items-center justify-center gap-1 font-medium uppercase tracking-wide"
         >

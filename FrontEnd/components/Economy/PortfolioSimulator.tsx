@@ -93,7 +93,9 @@ export const PortfolioSimulator: React.FC = () => {
     useEffect(() => {
         const loadAssets = async () => {
             try {
-                const res = await fetch(`${API_BASE}/quant/stress-test/assets`);
+                const res = await fetch(`${API_BASE}/quant/stress-test/assets`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
                 const data = await res.json();
                 setAssetCategories(data);
             } catch (e) {
@@ -141,7 +143,7 @@ export const PortfolioSimulator: React.FC = () => {
         try {
             const res = await fetch(`${API_BASE}/quant/stress-test`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 body: JSON.stringify({
                     portfolio: portfolio.filter(p => p.value > 0).map(p => ({
                         asset_type: p.asset_type,

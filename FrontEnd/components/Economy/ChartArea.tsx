@@ -21,7 +21,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { ChevronLeft, RefreshCw, AlertTriangle, Calendar, Table, TrendingUp, Activity, StickyNote, Download, Hash, GripHorizontal, Eye, EyeOff } from 'lucide-react';
-import { MacroIndicator } from '../../config/indicators';
+import { MacroIndicator, MENU_STRUCTURE } from '../../config/indicators';
 import { fetchIndicatorData, fetchRecessions, getRecessionClusters } from '../../services/api';
 import { Logo } from '../Layout/Logo';
 
@@ -70,8 +70,34 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
     // Notepad State
     const [note, setNote] = useState('');
 
+    // Resolve unit from MENU_STRUCTURE if indicator.unit is missing/empty
+    const resolvedUnit = useMemo(() => {
+        // If indicator already has a valid unit, use it
+        if (indicator.unit && indicator.unit.trim() !== '') {
+            return indicator.unit;
+        }
+        // Otherwise, look up in MENU_STRUCTURE by code
+        for (const category of MENU_STRUCTURE) {
+            const found = category.items.find(item => item.code === indicator.code);
+            if (found && found.unit) {
+                return found.unit;
+            }
+        }
+        // Fallback if not found anywhere
+        return 'Índice';
+    }, [indicator.code, indicator.unit]);
+
     // Formatter Helpers
     const fmtVal = (val: number) => val?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Formatação especial para valores muito grandes (CAGED em milhões)
+    const fmtValLarge = (val: number) => {
+        if (val === null || val === undefined) return '--';
+        if (Math.abs(val) >= 1_000_000) {
+            return (val / 1_000_000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'M';
+        }
+        return val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
     const fmtDate = (dateStr: string) => {
         if (!dateStr) return '';
         const parts = dateStr.split('-');
@@ -96,6 +122,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
         22721,  // Importação de Serviços (mensal)
         22800,  // Renda Primária (já Acum12M)
         22838,  // Renda Secundária (já Acum12M)
+        22851,  // Conta Capital (USD milhões)
         22863,  // Conta Financeira (já Acum12M)
         22865,  // Inv. Direto no Exterior (já Acum12M)
         22885,  // IDP Líquido (já Acum12M)
@@ -186,7 +213,7 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 
     const handleDownloadCSV = () => {
         if (!rawData || rawData.length === 0) return;
-        const headers = ['Data Ref.', `Valor (${indicator.unit})`, 'Var. Mensal', 'Var. Anual', 'Acum. 12M', '3M Anualizado', '6M Anualizado'];
+        const headers = ['Data Ref.', `Valor (${resolvedUnit})`, 'Var. Mensal', 'Var. Anual', 'Acum. 12M', '3M Anualizado', '6M Anualizado'];
         const csvContent = [
             headers.join(','),
             ...rawData.map(row => [
@@ -265,16 +292,24 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
     }, [indicator]);
 
     // --- VIEW MODE OPTIONS ---
+    // Tickers trimestrais que devem exibir QoQ em vez de MoM
+    const QUARTERLY_TICKERS = [22099, 22108, 22109, 22107, 22114, 22115, 22105, 22106, 22110, 22111, 22113];
+    const isQuarterly = QUARTERLY_TICKERS.includes(indicator.code);
+
+    // Tickers de taxas de juros que usam p.p. (pontos percentuais) em vez de %
+    const PP_TICKERS = [25351, 432];  // ICC, Meta Selic
+    const isPP = PP_TICKERS.includes(indicator.code);
+
     const VIEW_MODES = [
-        { id: 'value', label: 'Valor', field: 'value' },
-        { id: 'mom', label: 'MoM %', field: 'mom' },
-        { id: 'yoy', label: 'YoY %', field: 'yoy' },
+        { id: 'value', label: `Valor (${resolvedUnit})`, field: 'value' },
+        { id: 'mom', label: isQuarterly ? 'QoQ %' : (isPP ? 'MoM p.p.' : 'MoM %'), field: 'mom' },
+        { id: 'yoy', label: isPP ? 'YoY p.p.' : 'YoY %', field: 'yoy' },
         { id: 'acum_12m', label: '12M %', field: 'acum_12m' }
     ];
 
     // Get current display unit based on view mode
     const getDisplayUnit = () => {
-        if (viewMode === 'value') return indicator.unit;
+        if (viewMode === 'value') return resolvedUnit;
         return '%';
     };
 
@@ -549,13 +584,13 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
                             </div>
                         </div>
                         <div className="flex-1 overflow-y-auto custom-scrollbar">
-                            <table className="w-full text-left text-xs border-collapse">
+                            <table className="w-full text-left text-xs border-collapse table-fixed">
                                 <thead className="sticky top-0 bg-[#18181b] z-10 shadow-sm">
                                     <tr className="text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-800">
                                         <th className="px-4 py-3 font-mono">Data Ref.</th>
-                                        <th className="px-4 py-3 text-right">Valor ({indicator.unit})</th>
-                                        <th className="px-4 py-3 text-right">Var. Mensal</th>
-                                        <th className="px-4 py-3 text-right">Var. Anual</th>
+                                        <th className="px-4 py-3 text-right">Valor ({resolvedUnit})</th>
+                                        <th className="px-4 py-3 text-right">{isQuarterly ? 'Var. Trimestral' : (isPP ? 'Var. Mensal (p.p.)' : 'Var. Mensal')}</th>
+                                        <th className="px-4 py-3 text-right">{isPP ? 'Var. Anual (p.p.)' : 'Var. Anual'}</th>
                                         <th className="px-4 py-3 text-right">Acum. 12M</th>
                                         <th className="px-4 py-3 text-right">3M Ann.</th>
                                         <th className="px-4 py-3 text-right">6M Ann.</th>
@@ -622,16 +657,33 @@ export const ChartArea: React.FC<ChartAreaProps> = ({ indicator, onBack, onCompa
 };
 
 // --- SUB-COMPONENTES VISUAIS ---
-const StatBox = ({ label, value, unit, date, highlight = false }: any) => (
-    <div className={`flex flex-col px-4 py-2 rounded border min-w-[120px] ${highlight ? 'bg-zinc-900 border-zinc-700' : 'border-zinc-800 bg-transparent'}`}>
-        <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider mb-0.5">{label}</span>
-        <span className={`text-lg font-mono font-bold tracking-tight ${highlight ? 'text-white' : 'text-zinc-300'}`}>
-            {value != null && !isNaN(value) ? value.toFixed(2) : '--'}
-            <span className="text-xs text-zinc-600 ml-0.5">{unit}</span>
-        </span>
-        {date && <span className="text-[8px] text-zinc-600 font-mono mt-0.5 flex items-center gap-1"><Calendar size={8} /> {new Date(date).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })}</span>}
-    </div>
-);
+const StatBox = ({ label, value, unit, date, highlight = false }: any) => {
+    // Formata data manualmente para evitar bugs de fuso horário
+    // new Date("2025-11-01") em GMT-3 vira "Out 2025" ao invés de "Nov 2025"
+    const formatDateSafe = (dateStr: string) => {
+        if (!dateStr) return '';
+        const parts = dateStr.split('T')[0].split('-'); // Remove time if present
+        if (parts.length >= 2) {
+            const year = parts[0].slice(-2); // "25"
+            const monthIndex = parseInt(parts[1], 10) - 1; // 0-indexed
+            const months = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.',
+                'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+            return `${months[monthIndex]} de ${year}`;
+        }
+        return dateStr;
+    };
+
+    return (
+        <div className={`flex flex-col px-4 py-2 rounded border min-w-[120px] ${highlight ? 'bg-zinc-900 border-zinc-700' : 'border-zinc-800 bg-transparent'}`}>
+            <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider mb-0.5">{label}</span>
+            <span className={`text-lg font-mono font-bold tracking-tight ${highlight ? 'text-white' : 'text-zinc-300'}`}>
+                {value != null && !isNaN(value) ? value.toFixed(2) : '--'}
+                <span className="text-xs text-zinc-600 ml-0.5">{unit}</span>
+            </span>
+            {date && <span className="text-[8px] text-zinc-600 font-mono mt-0.5 flex items-center gap-1"><Calendar size={8} /> {formatDateSafe(date)}</span>}
+        </div>
+    );
+};
 
 const getChangeColor = (val: number) => {
     if (val === undefined || val === null) return 'text-zinc-500';

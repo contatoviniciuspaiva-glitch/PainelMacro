@@ -43,7 +43,6 @@ class Settings:
     
     # CORS - Domínios permitidos (NUNCA use ["*"] em produção!)
     CORS_ORIGINS: list = [
-        "https://api-painel-invest.onrender.com",
         "https://painelmacro.vercel.app",
         "https://painelmacro.com",
         "http://localhost:5173",

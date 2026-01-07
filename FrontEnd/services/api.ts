@@ -45,7 +45,19 @@ import { CalendarEvent, NewsItem, FedData, MarketSummary, InterestRateMonitor, M
 import { MacroIndicator, MENU_STRUCTURE } from '../config/indicators';
 import { supabase } from './supabaseClient';
 
-const BACKEND_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'https://api-painel-invest.onrender.com';
+const BACKEND_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:10000';
+
+// Helper para fazer fetch com headers de autenticação obrigatórios
+// O backend requer X-Requested-With para proteção contra acesso direto via curl/Postman
+const fetchWithAuth = async (url: string, options: RequestInit = {}): Promise<Response> => {
+    const headers = new Headers(options.headers || {});
+    headers.set('X-Requested-With', 'XMLHttpRequest');
+
+    return fetch(url, {
+        ...options,
+        headers
+    });
+};
 
 // --- UTILITÁRIO DE MAPEAMENTO ---
 const extractAssetFromObject = (key: string, data: any): Asset | null => {
@@ -119,7 +131,7 @@ const EMPTY_MARKET_SUMMARY: MarketSummary = {
 
 export const getMarketSummary = async (): Promise<MarketSummary | null> => {
     try {
-        const response = await fetch(`${BACKEND_BASE_URL}/painel`);
+        const response = await fetchWithAuth(`${BACKEND_BASE_URL}/painel`);
         if (!response.ok) throw new Error('Failed to fetch panel data');
         const json = await response.json();
 
@@ -145,6 +157,7 @@ export const getMarketSummary = async (): Promise<MarketSummary | null> => {
         };
 
         deepSearch(json);
+
 
         const blocks = {
             headline: allExtractedAssets.filter(a => [
@@ -180,7 +193,7 @@ export const getMarketSummary = async (): Promise<MarketSummary | null> => {
 
 export const getFedRadar = async (): Promise<FedData | null> => {
     try {
-        const response = await fetch(`${BACKEND_BASE_URL}/api/radar-fed`);
+        const response = await fetchWithAuth(`${BACKEND_BASE_URL}/api/radar-fed`);
         return await response.json();
     } catch (error) {
         return null;
@@ -189,7 +202,7 @@ export const getFedRadar = async (): Promise<FedData | null> => {
 
 export const getNews = async (): Promise<{ items: NewsItem[], isLive: boolean }> => {
     try {
-        const response = await fetch(`${BACKEND_BASE_URL}/api/news`);
+        const response = await fetchWithAuth(`${BACKEND_BASE_URL}/api/news`);
         const json = await response.json();
         const rawItems = Array.isArray(json) ? json : (json.items || []);
 
@@ -212,7 +225,7 @@ export const getNews = async (): Promise<{ items: NewsItem[], isLive: boolean }>
 
 export const getCalendarEvents = async (): Promise<CalendarEvent[]> => {
     try {
-        const response = await fetch(`${BACKEND_BASE_URL}/api/calendar`);
+        const response = await fetchWithAuth(`${BACKEND_BASE_URL}/api/calendar`);
         if (!response.ok) throw new Error("Erro ao buscar calendário");
         return await response.json();
     } catch (e) {
@@ -222,7 +235,7 @@ export const getCalendarEvents = async (): Promise<CalendarEvent[]> => {
 
 export const getMorningCall = async (): Promise<MorningCallData | null> => {
     try {
-        const response = await fetch(`${BACKEND_BASE_URL}/api/morning-call`);
+        const response = await fetchWithAuth(`${BACKEND_BASE_URL}/api/morning-call`);
         return await response.json();
     } catch (e) {
         return null;
@@ -265,7 +278,7 @@ export const getEconomicIndicators = async (filter: { categoria?: string, code?:
         if (filter.code) params.append('code', filter.code.toString());
         if (filter.freq) params.append('freq', filter.freq);
 
-        const response = await fetch(`${BACKEND_BASE_URL}/api/indicadores?${params.toString()}`);
+        const response = await fetchWithAuth(`${BACKEND_BASE_URL}/api/indicadores?${params.toString()}`);
         if (!response.ok) throw new Error('API Error');
         return await response.json().then(json => json.data || []);
     } catch (e) {
@@ -279,7 +292,7 @@ export const fetchAllIndicatorsMetadata = async (): Promise<MacroIndicator[]> =>
     // 1. Tenta API Python
     try {
         const url = `${BACKEND_BASE_URL}/api/indicadores`;
-        const response = await fetch(url);
+        const response = await fetchWithAuth(url);
         if (response.ok) {
             const json = await response.json();
             const rawData = json.data || json;
@@ -328,7 +341,7 @@ export async function fetchIndicatorData(code: number, viewType: string) {
     // 1. API Python (Cache/Legacy)
     try {
         const url = `${BACKEND_BASE_URL}/api/indicadores?code=${numericCode}&view_type=${viewType}`;
-        const response = await fetch(url);
+        const response = await fetchWithAuth(url);
         if (response.ok) {
             const json = await response.json();
             if (json.data && Array.isArray(json.data) && json.data.length > 0) {

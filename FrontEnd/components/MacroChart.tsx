@@ -23,7 +23,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { Loader2, TrendingUp, TrendingDown } from 'lucide-react';
 
 // Configuração da API (Pega do .env ou usa fallback)
-const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || "https://api-painel-invest.onrender.com";
+const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:10000";
 
 interface MacroChartProps {
   code: number;
@@ -36,9 +36,9 @@ const MacroChart: React.FC<MacroChartProps> = ({ code, title, color = "#F0B90B" 
   const [data, setData] = useState<any[]>([]);
   const [meta, setMeta] = useState({ unidade: '', valor_atual: 0, variacao: 0 });
   const [loading, setLoading] = useState(true);
-  
+
   // Filtros padrão: 1 Ano de dados, Agrupamento Mensal
-  const [periodo, setPeriodo] = useState('1y'); 
+  const [periodo, setPeriodo] = useState('1y');
   const [agrupamento, setAgrupamento] = useState('M');
 
   // --- BUSCA DE DADOS ---
@@ -48,19 +48,21 @@ const MacroChart: React.FC<MacroChartProps> = ({ code, title, color = "#F0B90B" 
       try {
         // Monta a URL dinâmica
         const url = `${API_BASE}/api/indicadores?code=${code}&periodo=${periodo}&agrupamento=${agrupamento}`;
-        const res = await fetch(url);
+        const res = await fetch(url, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
         const json = await res.json();
 
         if (json.status === 'success') {
           setData(json.data);
-          
+
           // Lógica simples para pegar o último valor e unidade
           if (json.data.length > 0) {
             const ultimo = json.data[json.data.length - 1];
             const penultimo = json.data.length > 1 ? json.data[json.data.length - 2] : ultimo;
-            
+
             setMeta({
-              unidade: ultimo.unidade || '', 
+              unidade: ultimo.unidade || '',
               valor_atual: ultimo.valor,
               variacao: ultimo.valor - penultimo.valor // Simples variação nominal
             });
@@ -103,13 +105,13 @@ const MacroChart: React.FC<MacroChartProps> = ({ code, title, color = "#F0B90B" 
             {/* Seta de Variação */}
             {!loading && (
               <span className={`flex items-center text-sm font-semibold px-1.5 py-0.5 rounded ${meta.variacao >= 0 ? 'text-[#00e676] bg-[rgba(0,230,118,0.1)]' : 'text-[#ff5252] bg-[rgba(255,82,82,0.1)]'}`}>
-                {meta.variacao >= 0 ? <TrendingUp size={16} className="mr-1"/> : <TrendingDown size={16} className="mr-1"/>}
+                {meta.variacao >= 0 ? <TrendingUp size={16} className="mr-1" /> : <TrendingDown size={16} className="mr-1" />}
                 {Math.abs(meta.variacao).toFixed(2)}
               </span>
             )}
           </div>
         </div>
-        
+
         {/* Loader no topo direito */}
         {loading && <Loader2 className="animate-spin text-[#F0B90B]" size={20} />}
       </div>
@@ -119,7 +121,7 @@ const MacroChart: React.FC<MacroChartProps> = ({ code, title, color = "#F0B90B" 
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-[#666] uppercase mr-1 font-bold">Agrupar:</span>
           {['M', 'Q', 'Y'].map((opt) => (
-            <button 
+            <button
               key={opt}
               className={`bg-transparent border border-transparent px-2 py-1 text-xs rounded transition-colors ${agrupamento === opt ? 'bg-[#333] text-[#F0B90B] font-semibold border-[#444]' : 'text-[#888] hover:text-white hover:bg-[#222]'}`}
               onClick={() => setAgrupamento(opt)}
@@ -132,7 +134,7 @@ const MacroChart: React.FC<MacroChartProps> = ({ code, title, color = "#F0B90B" 
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-[#666] uppercase mr-1 font-bold">Período:</span>
           {['1y', '5y', 'all'].map((opt) => (
-            <button 
+            <button
               key={opt}
               className={`bg-transparent border border-transparent px-2 py-1 text-xs rounded transition-colors ${periodo === opt ? 'bg-[#333] text-[#F0B90B] font-semibold border-[#444]' : 'text-[#888] hover:text-white hover:bg-[#222]'}`}
               onClick={() => setPeriodo(opt)}
@@ -149,42 +151,42 @@ const MacroChart: React.FC<MacroChartProps> = ({ code, title, color = "#F0B90B" 
           <AreaChart data={data}>
             <defs>
               <linearGradient id={`gradient-${code}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={color} stopOpacity={0.3}/>
-                <stop offset="95%" stopColor={color} stopOpacity={0}/>
+                <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+                <stop offset="95%" stopColor={color} stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#333" vertical={false} />
-            <XAxis 
-              dataKey="data" 
-              tickFormatter={formatDate} 
-              stroke="#666" 
-              tick={{fill: '#888', fontSize: 10}}
+            <XAxis
+              dataKey="data"
+              tickFormatter={formatDate}
+              stroke="#666"
+              tick={{ fill: '#888', fontSize: 10 }}
               minTickGap={30}
               axisLine={{ stroke: '#444' }}
               tickLine={{ stroke: '#444' }}
             />
-            <YAxis 
-              stroke="#666" 
-              tickFormatter={(val) => val.toFixed(1)} 
-              tick={{fill: '#888', fontSize: 10}}
+            <YAxis
+              stroke="#666"
+              tickFormatter={(val) => val.toFixed(1)}
+              tick={{ fill: '#888', fontSize: 10 }}
               domain={['auto', 'auto']} // Ajusta escala automaticamente
               axisLine={false}
               tickLine={false}
               width={35}
             />
-            <Tooltip 
+            <Tooltip
               contentStyle={{ backgroundColor: '#1e1e1e', borderColor: '#333', color: '#fff', fontSize: '12px', borderRadius: '4px' }}
               itemStyle={{ color: color }}
               formatter={(value: any) => [formatCurrency(value), title]}
               labelFormatter={formatDate}
             />
-            <Area 
-              type="monotone" 
-              dataKey="valor" 
-              stroke={color} 
+            <Area
+              type="monotone"
+              dataKey="valor"
+              stroke={color}
               strokeWidth={2}
-              fillOpacity={1} 
-              fill={`url(#gradient-${code})`} 
+              fillOpacity={1}
+              fill={`url(#gradient-${code})`}
               animationDuration={1500}
             />
           </AreaChart>
