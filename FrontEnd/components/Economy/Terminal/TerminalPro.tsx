@@ -27,10 +27,11 @@ import {
     Calendar, Clock, Eye, EyeOff, Download, Layers, BarChart2, LineChart,
     Palette, ChevronLeft
 } from 'lucide-react';
-import { fetchIndicatorData, fetchAllIndicatorsMetadata, fetchRecessions, getRecessionClusters } from '../../../services/api';
-import { MacroIndicator, MENU_STRUCTURE } from '../../../config/indicators';
+import { fetchIndicatorData, fetchAllIndicatorsMetadata, fetchRecessions, getRecessionClusters } from '@/services/api';
+import { MacroIndicator, MENU_STRUCTURE } from '@/config/indicators';
 import { Logo } from '../../Layout/Logo';
 import { AssetSearchModal } from './AssetSearchModal';
+import { DrawingOverlay, DrawingElement, DrawingTool } from '../ChartAnnotations/DrawingOverlay';
 
 // ============================================================================
 // TYPES & CONSTANTS
@@ -87,17 +88,14 @@ const TIMEFRAMES = [
 
 const DRAWING_TOOLS = [
     { id: 'cursor', icon: MousePointer2, label: 'Cursor' },
-    { id: 'crosshair', icon: Plus, label: 'Crosshair' },
     { id: 'trendline', icon: TrendingUp, label: 'Linha de Tendência' },
+    { id: 'arrow', icon: ArrowUpRight, label: 'Seta' },
     { id: 'hline', icon: Minus, label: 'Linha Horizontal' },
-    { id: 'ray', icon: ArrowUpRight, label: 'Raio' },
+    { id: 'vline', icon: Target, label: 'Linha Vertical' },
     { id: 'channel', icon: Layers, label: 'Canal' },
-    { id: 'fib', icon: Ruler, label: 'Fibonacci' },
     { id: 'rect', icon: Square, label: 'Retângulo' },
     { id: 'circle', icon: Circle, label: 'Elipse' },
-    { id: 'triangle', icon: Triangle, label: 'Triângulo' },
     { id: 'text', icon: Type, label: 'Texto' },
-    { id: 'arrow', icon: ArrowUpRight, label: 'Seta' },
 ];
 
 // Tickers trimestrais que devem exibir QoQ em vez de MoM
@@ -367,10 +365,82 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
     // Y-Axis Scale State (1 = normal, >1 = zoomed in, <1 = zoomed out)
     const [yAxisScale, setYAxisScale] = useState(1);
+    const [y2AxisScale, setY2AxisScale] = useState(1);
+
+    // Drawing System States
+    const [drawingElements, setDrawingElements] = useState<DrawingElement[]>([]);
+    const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+    const [drawingColor, setDrawingColor] = useState('#f59e0b');
+    const [drawingWidth, setDrawingWidth] = useState(2);
+    const [chartDimensions, setChartDimensions] = useState({ width: 0, height: 0 });
+
+    // Map toolbar tool to DrawingTool type
+    const getDrawingTool = (tool: string): DrawingTool => {
+        switch (tool) {
+            case 'cursor': return 'select';
+            case 'trendline':
+            case 'ray': return 'line';
+            case 'arrow': return 'arrow';
+            case 'hline': return 'hline';
+            case 'vline': return 'vline';
+            case 'channel': return 'channel';
+            case 'rect': return 'rectangle';
+            case 'circle': return 'ellipse';
+            case 'text': return 'text';
+            default: return 'select';
+        }
+    };
+
+    // Handle drawing color change - update selected element if any
+    const handleDrawingColorChange = useCallback((color: string) => {
+        setDrawingColor(color);
+        if (selectedDrawing) {
+            setDrawingElements(prev => prev.map(el => {
+                if (el.id !== selectedDrawing) return el;
+                return {
+                    ...el,
+                    stroke: el.type !== 'text' ? color : el.stroke,
+                    fill: el.type === 'text' ? color : el.fill
+                };
+            }));
+        }
+    }, [selectedDrawing]);
+
+    // Handle clear all drawings
+    const handleClearDrawings = useCallback(() => {
+        setDrawingElements([]);
+        setSelectedDrawing(null);
+    }, []);
+
+    // Estados para modal de renomear lista
+    const [showRenameModal, setShowRenameModal] = useState(false);
+    const [renameListId, setRenameListId] = useState<string | null>(null);
+    const [renameListValue, setRenameListValue] = useState('');
+
+    // Update chart dimensions
+    useEffect(() => {
+        if (!chartContainerRef.current) return;
+        const updateDimensions = () => {
+            if (chartContainerRef.current) {
+                setChartDimensions({
+                    width: chartContainerRef.current.offsetWidth,
+                    height: chartContainerRef.current.offsetHeight
+                });
+            }
+        };
+        updateDimensions();
+        const resizeObserver = new ResizeObserver(updateDimensions);
+        resizeObserver.observe(chartContainerRef.current);
+        return () => resizeObserver.disconnect();
+    }, []);
 
     const handleYAxisZoomIn = () => setYAxisScale(prev => Math.min(prev * 1.5, 10));
     const handleYAxisZoomOut = () => setYAxisScale(prev => Math.max(prev / 1.5, 0.1));
     const handleYAxisReset = () => setYAxisScale(1);
+
+    const handleY2AxisZoomIn = () => setY2AxisScale(prev => Math.min(prev * 1.5, 10));
+    const handleY2AxisZoomOut = () => setY2AxisScale(prev => Math.max(prev / 1.5, 0.1));
+    const handleY2AxisReset = () => setY2AxisScale(1);
 
     // Toast Timer
     useEffect(() => {
@@ -492,25 +562,42 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         if (data.length === 0) return;
 
         const now = new Date();
-        const lastDate = new Date(data[data.length - 1].time);
-        let startDate = new Date(data[0].time);
+        const lastDataDate = new Date(data[data.length - 1].time);
+        let startDate: Date;
 
         const tfConfig = TIMEFRAMES.find(t => t.label === tf);
-        if (tfConfig) {
-            if (tfConfig.days === -1) {
-                setZoomRange({ start: 0, end: 100 });
-                return;
-            } else if (tfConfig.days === 0) {
-                startDate = new Date(now.getFullYear(), 0, 1);
-            } else {
-                startDate = new Date(lastDate);
-                startDate.setDate(startDate.getDate() - tfConfig.days);
-            }
+        if (!tfConfig) return;
+
+        if (tfConfig.days === -1) {
+            // Max - mostrar tudo
+            setZoomRange({ start: 0, end: 100 });
+            return;
+        } else if (tfConfig.days === 0) {
+            // YTD - desde 1º de janeiro
+            // Se os dados não chegaram ao ano atual, usar o ano da última data disponível
+            const targetYear = lastDataDate.getFullYear() >= now.getFullYear()
+                ? now.getFullYear()
+                : lastDataDate.getFullYear();
+            startDate = new Date(targetYear, 0, 1);
+        } else {
+            // Períodos em dias - baseado na última data disponível nos dados
+            // (para garantir que sempre funcione mesmo com dados desatualizados)
+            const referenceDate = lastDataDate > now ? now : lastDataDate;
+            startDate = new Date(referenceDate);
+            startDate.setDate(referenceDate.getDate() - tfConfig.days);
         }
 
+        // Encontrar índice do primeiro ponto APÓS a data de início
         const startIndex = data.findIndex(d => new Date(d.time) >= startDate);
-        const startPercent = startIndex > 0 ? (startIndex / data.length) * 100 : 0;
-        setZoomRange({ start: startPercent, end: 100 });
+
+        if (startIndex === -1) {
+            // Se não encontrar, mostrar tudo
+            setZoomRange({ start: 0, end: 100 });
+            return;
+        }
+
+        const startPercent = (startIndex / data.length) * 100;
+        setZoomRange({ start: Math.max(0, startPercent), end: 100 });
     };
 
     const handleAddComparison = async (indicator: MacroIndicator) => {
@@ -595,10 +682,26 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
     const handleRenameList = (id: string) => {
         const list = favoriteLists.find(l => l.id === id);
         if (!list) return;
-        const newName = prompt("Novo nome:", list.name);
-        if (newName) {
-            setFavoriteLists(prev => prev.map(l => l.id === id ? { ...l, name: newName } : l));
+        setRenameListId(id);
+        setRenameListValue(list.name);
+        setShowRenameModal(true);
+    };
+
+    const confirmRenameList = () => {
+        if (renameListId && renameListValue.trim()) {
+            setFavoriteLists(prev => prev.map(l =>
+                l.id === renameListId ? { ...l, name: renameListValue.trim() } : l
+            ));
         }
+        setShowRenameModal(false);
+        setRenameListId(null);
+        setRenameListValue('');
+    };
+
+    const cancelRenameList = () => {
+        setShowRenameModal(false);
+        setRenameListId(null);
+        setRenameListValue('');
     };
 
     const handleRemoveFromList = (listId: string, code: number) => {
@@ -889,6 +992,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 {
                     type: 'value',
                     position: 'right',
+                    offset: 0,
                     axisLine: { show: false },
                     axisTick: { show: false },
                     axisLabel: {
@@ -952,7 +1056,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             ],
             series
         };
-    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings, viewMode, yAxisScale]);
+    }, [mainData, activeIndicators, chartType, showRecessions, recessionClusters, selectedIndicator, zoomRange, chartSettings, viewMode, yAxisScale, y2AxisScale]);
 
     const lastValue = mainData.length > 0 ? mainData[mainData.length - 1].value : null;
     const firstValue = mainData.length > 0 ? mainData[0].value : null;
@@ -1009,6 +1113,41 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 />
             )}
 
+            {/* Modal Renomear Lista */}
+            {showRenameModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+                    <div className="bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl p-6 w-80 animate-in fade-in zoom-in-95 duration-200">
+                        <h3 className="text-lg font-bold text-white mb-4">Renomear Lista</h3>
+                        <input
+                            type="text"
+                            value={renameListValue}
+                            onChange={(e) => setRenameListValue(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') confirmRenameList();
+                                if (e.key === 'Escape') cancelRenameList();
+                            }}
+                            placeholder="Nome da lista..."
+                            className="w-full px-4 py-3 bg-zinc-800 border border-zinc-600 rounded-lg text-white text-sm font-medium placeholder-zinc-500 outline-none focus:border-emerald-500 transition-colors"
+                            autoFocus
+                        />
+                        <div className="flex gap-3 mt-5">
+                            <button
+                                onClick={cancelRenameList}
+                                className="flex-1 px-4 py-2.5 text-sm font-medium text-zinc-400 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                onClick={confirmRenameList}
+                                className="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors"
+                            >
+                                Salvar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* ================================================================ */}
             {/* LEFT TOOLBAR - Drawing Tools */}
             {/* ================================================================ */}
@@ -1029,17 +1168,39 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
 
                 <div className="flex-1" />
 
+                {/* Color indicator */}
+                {drawingElements.length > 0 && (
+                    <div
+                        className="w-9 h-9 flex items-center justify-center"
+                        title={`${drawingElements.length} desenhos`}
+                    >
+                        <div className="w-4 h-4 rounded border-2 border-zinc-600" style={{ backgroundColor: drawingColor }} />
+                    </div>
+                )}
+
                 <button
-                    onClick={() => { }}
+                    onClick={handleClearDrawings}
+                    disabled={drawingElements.length === 0}
                     title="Limpar desenhos"
-                    className="w-9 h-9 flex items-center justify-center rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
+                    className={`w-9 h-9 flex items-center justify-center rounded transition-colors ${drawingElements.length > 0
+                        ? 'text-zinc-500 hover:text-rose-500 hover:bg-rose-500/10'
+                        : 'text-zinc-700 cursor-not-allowed'
+                        }`}
                 >
                     <Trash2 size={18} />
                 </button>
                 <button
-                    onClick={() => { }}
+                    onClick={() => {
+                        if (drawingElements.length > 0) {
+                            setDrawingElements(prev => prev.slice(0, -1));
+                        }
+                    }}
+                    disabled={drawingElements.length === 0}
                     title="Desfazer"
-                    className="w-9 h-9 flex items-center justify-center rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
+                    className={`w-9 h-9 flex items-center justify-center rounded transition-colors ${drawingElements.length > 0
+                        ? 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                        : 'text-zinc-700 cursor-not-allowed'
+                        }`}
                 >
                     <RotateCcw size={18} />
                 </button>
@@ -1221,32 +1382,62 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         />
                     )}
 
+                    {/* Drawing Overlay */}
+                    {chartDimensions.width > 0 && chartDimensions.height > 0 && selectedTool !== 'cursor' && selectedTool !== 'crosshair' && (
+                        <DrawingOverlay
+                            width={chartDimensions.width}
+                            height={chartDimensions.height}
+                            activeTool={getDrawingTool(selectedTool)}
+                            elements={drawingElements}
+                            onElementsChange={setDrawingElements}
+                            onToolComplete={() => setSelectedTool('cursor')}
+                            selectedId={selectedDrawing}
+                            onSelect={setSelectedDrawing}
+                            strokeColor={drawingColor}
+                            strokeWidth={drawingWidth}
+                        />
+                    )}
+
+                    {/* Drawing Overlay for selection mode */}
+                    {chartDimensions.width > 0 && drawingElements.length > 0 && selectedTool === 'cursor' && (
+                        <DrawingOverlay
+                            width={chartDimensions.width}
+                            height={chartDimensions.height}
+                            activeTool="select"
+                            elements={drawingElements}
+                            onElementsChange={setDrawingElements}
+                            selectedId={selectedDrawing}
+                            onSelect={setSelectedDrawing}
+                            strokeColor={drawingColor}
+                            strokeWidth={drawingWidth}
+                        />
+                    )}
+
                     {/* Watermark Logo - positioned above X-axis */}
                     <div className="absolute bottom-[45px] left-4 z-10 pointer-events-none opacity-80">
                         <Logo height={24} />
                     </div>
 
-                    {/* Y-Axis Zoom Controls - Split top/bottom extremes */}
-                    <div className="absolute right-1 top-1 z-20">
+
+                    {/* Y-Axis Zoom Controls - escala principal */}
+                    <div className="absolute right-[5px] top-[5px] z-20">
                         <button
                             onClick={handleYAxisZoomIn}
-                            title="Zoom + (mais detalhe)"
-                            className="w-6 h-6 flex items-center justify-center rounded bg-zinc-900/90 border border-zinc-700 text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all text-sm font-bold"
+                            title="Zoom +"
+                            className="w-5 h-5 flex items-center justify-center rounded-sm bg-zinc-800/80 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-700 transition-all text-xs"
                         >
                             +
                         </button>
                     </div>
-                    <div className="absolute right-1 bottom-1 z-20">
+                    <div className="absolute right-[5px] bottom-[5px] z-20">
                         <button
                             onClick={handleYAxisZoomOut}
-                            title="Zoom - (menos ruído)"
-                            className="w-6 h-6 flex items-center justify-center rounded bg-zinc-900/90 border border-zinc-700 text-zinc-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all text-sm font-bold"
+                            title="Zoom -"
+                            className="w-5 h-5 flex items-center justify-center rounded-sm bg-zinc-800/80 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-700 transition-all text-xs"
                         >
                             −
                         </button>
                     </div>
-
-
                 </div>
 
                 {/* BOTTOM BAR - Timeframes left, Date/Time right */}
@@ -1648,3 +1839,5 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         </div >
     );
 };
+
+

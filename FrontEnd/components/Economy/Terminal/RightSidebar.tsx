@@ -20,7 +20,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { MoreHorizontal, Plus, List, Layers, Bell, EyeOff, Lock, Trash, Sliders, X, StickyNote, Save } from 'lucide-react';
-import { MacroIndicator } from '../../../config/indicators';
+import { MacroIndicator } from '@/config/indicators';
 import { ActiveIndicator } from './TerminalPro';
 
 interface RightSidebarProps {
@@ -176,3 +176,5 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     </div>
   );
 };
+
+

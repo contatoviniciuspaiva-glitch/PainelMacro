@@ -102,3 +102,5 @@ export const IndicatorsModal: React.FC<IndicatorsModalProps> = ({ onClose, onSel
     </div>
   );
 };
+
+

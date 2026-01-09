@@ -20,7 +20,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { X, Search, Star, ChevronRight, Filter, PlusCircle, Layers, TrendingUp, Layout } from 'lucide-react';
-import { MacroIndicator } from '../../../config/indicators';
+import { MacroIndicator } from '@/config/indicators';
 
 interface AssetSearchModalProps {
     isOpen: boolean;
@@ -242,20 +242,7 @@ export const AssetSearchModal: React.FC<AssetSearchModalProps> = ({
                                             >
                                                 <TrendingUp size={12} className="text-emerald-500" /> Mesma Escala
                                             </button>
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); handleCompareAction(item, 'new_price'); }}
-                                                className="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-200 border border-zinc-700 hover:border-zinc-500 transition-all flex items-center gap-1.5 shadow-sm whitespace-nowrap"
-                                                title="Adicionar com eixo de preço independente"
-                                            >
-                                                <Layers size={12} className="text-blue-500" /> Nova escala de preço
-                                            </button>
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); handleCompareAction(item, 'new_pane'); }}
-                                                className="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-200 border border-zinc-700 hover:border-zinc-500 transition-all flex items-center gap-1.5 shadow-sm whitespace-nowrap"
-                                                title="Adicionar em um painel separado abaixo"
-                                            >
-                                                <Layout size={12} className="text-purple-500" /> Novo Painel
-                                            </button>
+
 
                                             {/* Fechar Opções */}
                                             <button onClick={(e) => { e.stopPropagation(); setActiveCompareItem(null); }} className="ml-1 p-1.5 rounded-full hover:bg-zinc-700 text-zinc-500 hover:text-white transition-colors">
@@ -276,3 +263,5 @@ export const AssetSearchModal: React.FC<AssetSearchModalProps> = ({
         </div>
     );
 };
+
+

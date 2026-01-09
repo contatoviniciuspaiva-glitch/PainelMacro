@@ -18,11 +18,20 @@
  */
 
 
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import * as echarts from 'echarts';
-import { X, Maximize2, Edit2, Activity, GripHorizontal, CheckSquare, Square, Layers, Settings, Clock, Percent, TrendingUp, TrendingDown, CalendarDays, Eye, EyeOff, Palette, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Maximize2, Edit2, Activity, GripHorizontal, CheckSquare, Square, Layers, Settings, Clock, Percent, TrendingUp, TrendingDown, CalendarDays, Eye, EyeOff, Palette, ChevronDown, ChevronUp, Pencil, PencilOff } from 'lucide-react';
 import { MacroIndicator } from '../../config/indicators';
 import { fetchIndicatorData, fetchScatterData, fetchScatterAnnualData } from '../../services/api';
+import { ChartToolbar, AnnotationTool, ChartAnnotation } from './ChartAnnotations/ChartToolbar';
+import { DrawingOverlay, DrawingElement, DrawingTool } from './ChartAnnotations/DrawingOverlay';
+import { SimpleDrawingToolbar } from './ChartAnnotations/SimpleDrawingToolbar';
+import {
+    getAnnotationsForWidget,
+    saveAnnotationsForWidget,
+    generateAnnotationId,
+    annotationsToEChartsGraphic
+} from '../../services/annotationStorage';
 
 export interface SeriesConfig {
     id: string;
@@ -554,6 +563,81 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
     const [availableYears, setAvailableYears] = useState<number[]>([]);
     const [showYearSettings, setShowYearSettings] = useState(false);
 
+    // --- DRAWING STATE (SVG Overlay) ---
+    const [showDrawTools, setShowDrawTools] = useState(false);
+    const [drawingTool, setDrawingTool] = useState<DrawingTool>('select');
+    const [drawingElements, setDrawingElements] = useState<DrawingElement[]>([]);
+    const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+    const [chartDimensions, setChartDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+    const [drawingColor, setDrawingColor] = useState('#f59e0b'); // Cor padrão amber
+    const [drawingWidth, setDrawingWidth] = useState(2); // Espessura padrão
+
+    // --- LEGACY ANNOTATION STATE (para compatibilidade) ---
+    const [annotations, setAnnotations] = useState<ChartAnnotation[]>([]);
+
+    // Load drawing elements from localStorage
+    useEffect(() => {
+        try {
+            const stored = localStorage.getItem(`chart_drawings_${config.id}`);
+            if (stored) {
+                setDrawingElements(JSON.parse(stored));
+            }
+        } catch (e) { /* ignore */ }
+    }, [config.id]);
+
+    // Save drawing elements when they change
+    useEffect(() => {
+        localStorage.setItem(`chart_drawings_${config.id}`, JSON.stringify(drawingElements));
+    }, [drawingElements, config.id]);
+
+    // Handle drawing deletion
+    const handleDeleteDrawing = useCallback(() => {
+        if (selectedDrawing) {
+            setDrawingElements(prev => prev.filter(el => el.id !== selectedDrawing));
+            setSelectedDrawing(null);
+        }
+    }, [selectedDrawing]);
+
+    // Handle clear all drawings
+    const handleClearDrawings = useCallback(() => {
+        setDrawingElements([]);
+        setSelectedDrawing(null);
+    }, []);
+
+    // Handle color change - update selected element if any
+    const handleColorChange = useCallback((color: string) => {
+        setDrawingColor(color);
+        if (selectedDrawing) {
+            setDrawingElements(prev => prev.map(el => {
+                if (el.id !== selectedDrawing) return el;
+                return {
+                    ...el,
+                    stroke: el.type !== 'text' ? color : el.stroke,
+                    fill: el.type === 'text' ? color : el.fill
+                };
+            }));
+        }
+    }, [selectedDrawing]);
+
+    // Handle width change - update selected element if any
+    const handleWidthChange = useCallback((width: number) => {
+        setDrawingWidth(width);
+        if (selectedDrawing) {
+            setDrawingElements(prev => prev.map(el => {
+                if (el.id !== selectedDrawing) return el;
+                return { ...el, strokeWidth: width };
+            }));
+        }
+    }, [selectedDrawing]);
+
+    // Update chart dimensions when container resizes
+    const updateChartDimensions = useCallback(() => {
+        if (chartRef.current) {
+            const rect = chartRef.current.getBoundingClientRect();
+            setChartDimensions({ width: rect.width, height: rect.height });
+        }
+    }, []);
+
     useEffect(() => {
         if (config.chartType === 'seasonality') {
             setSeasShowRealLines(config.seasShowRealLines ?? true);
@@ -611,9 +695,18 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
             chartInstance.current.dispose();
         }
 
+
         const chart = echarts.init(chartRef.current, 'dark', { renderer: 'canvas' });
         chartInstance.current = chart;
         if (groupName) chart.group = groupName;
+        // NOTA: O desenho agora é feito via SVG overlay, não via click handler do ECharts
+        // Isso evita problemas de timing e listeners
+
+        // Capturar dimensões iniciais para o SVG overlay
+        if (chartRef.current) {
+            const rect = chartRef.current.getBoundingClientRect();
+            setChartDimensions({ width: rect.width, height: rect.height });
+        }
 
         let isMounted = true;
 
@@ -1153,13 +1246,21 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
                 if (chart && !chart.isDisposed()) {
                     chart.setOption(echartsOption, true);
+
+                    // Nota: O listener de clique já foi registrado após echarts.init()
+                    // e usa refs para acessar estados atuais, evitando necessidade de re-registro aqui
                 }
             } catch (e) { console.error(e); } finally { if (isMounted) setLoading(false); }
         };
         load();
 
-        const resizeObserver = new ResizeObserver(() => {
+        const resizeObserver = new ResizeObserver((entries) => {
             window.requestAnimationFrame(() => {
+                // Atualizar dimensões para o SVG overlay
+                if (entries[0]) {
+                    const { width, height } = entries[0].contentRect;
+                    setChartDimensions({ width, height });
+                }
                 if (chartInstance.current && !chartInstance.current.isDisposed()) {
                     try {
                         chartInstance.current.resize();
@@ -1208,6 +1309,20 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
                             </button>
                         </>
                     )}
+
+                    {/* Botão de toggle para ferramentas de desenho */}
+                    <button
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setShowDrawTools(!showDrawTools);
+                        }}
+                        className={`p-1 rounded transition-colors mr-1 ${showDrawTools ? 'text-amber-500 bg-amber-500/10' : 'text-zinc-600 hover:text-zinc-400'}`}
+                        title="Ferramentas de Desenho"
+                    >
+                        {showDrawTools ? <PencilOff size={12} /> : <Pencil size={12} />}
+                    </button>
 
                     <div className="p-1 text-zinc-600 cursor-move drag-handle hover:text-zinc-400 transition-colors" title="Arrastar"><GripHorizontal size={12} /></div>
                     {onEdit && (
@@ -1317,8 +1432,56 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
             {loading && <div className="absolute inset-0 z-0 flex items-center justify-center bg-[#121214]"><Activity className="animate-spin text-zinc-700" size={20} /></div>}
 
-            <div className="flex-1 w-full min-h-0 relative flex flex-col">
-                <div ref={chartRef} className="flex-1 w-full" />
+            {/* Toolbar de desenho flutuante - NOVO SISTEMA SVG */}
+            {showDrawTools && (
+                <div
+                    className="absolute top-[40px] left-1/2 -translate-x-1/2 z-20 animate-in slide-in-from-top-2 duration-200"
+                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
+                >
+                    <SimpleDrawingToolbar
+                        activeTool={drawingTool}
+                        onToolChange={setDrawingTool}
+                        onClear={handleClearDrawings}
+                        onDeleteSelected={handleDeleteDrawing}
+                        hasSelection={!!selectedDrawing}
+                        elementCount={drawingElements.length}
+                        selectedColor={drawingColor}
+                        onColorChange={handleColorChange}
+                        selectedWidth={drawingWidth}
+                        onWidthChange={handleWidthChange}
+                        onClose={() => setShowDrawTools(false)}
+                    />
+                </div>
+            )}
+
+            {/* Indicador de modo de desenho */}
+            {showDrawTools && drawingTool !== 'select' && (
+                <div
+                    className="absolute bottom-2 left-2 z-20 bg-amber-500/20 border border-amber-500/50 px-2 py-1 rounded text-[10px] text-amber-400 font-medium"
+                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
+                >
+                    Arraste para desenhar {drawingTool}
+                </div>
+            )}
+
+            <div className="flex-1 w-full min-h-0 relative">
+                <div ref={chartRef} className="absolute inset-0" />
+
+                {/* SVG Drawing Overlay - posicionado sobre o gráfico */}
+                {showDrawTools && chartDimensions.width > 0 && (
+                    <DrawingOverlay
+                        width={chartDimensions.width}
+                        height={chartDimensions.height}
+                        activeTool={drawingTool}
+                        elements={drawingElements}
+                        onElementsChange={setDrawingElements}
+                        onToolComplete={() => setDrawingTool('select')}
+                        selectedId={selectedDrawing}
+                        onSelect={setSelectedDrawing}
+                        strokeColor={drawingColor}
+                        strokeWidth={drawingWidth}
+                    />
+                )}
 
                 {config.chartType === 'seasonality' && showHeatmap && monthlyReturns && (
                     <div className="h-40 bg-[#0e0e10] border-t border-zinc-800 overflow-y-auto">

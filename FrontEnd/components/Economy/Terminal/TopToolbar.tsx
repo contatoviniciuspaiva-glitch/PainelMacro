@@ -20,7 +20,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Search, ChevronDown, Camera, List, Activity, Maximize, ChevronLeft, BarChart3, TrendingUp, Plus, SlidersHorizontal, Check, Download, Calculator } from 'lucide-react';
-import { MacroIndicator } from '../../../config/indicators';
+import { MacroIndicator } from '@/config/indicators';
 import { ActiveIndicator } from './TerminalPro';
 
 interface TopToolbarProps {
@@ -162,3 +162,5 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
         </div>
     );
 };
+
+

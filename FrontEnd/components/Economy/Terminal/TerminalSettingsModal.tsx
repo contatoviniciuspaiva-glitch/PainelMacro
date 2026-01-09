@@ -245,3 +245,5 @@ export const TerminalSettingsModal: React.FC<TerminalSettingsModalProps> = ({ is
     </div>
   );
 };
+
+
