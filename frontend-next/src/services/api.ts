@@ -286,6 +286,29 @@ export const getEconomicIndicators = async (filter: { categoria?: string, code?:
     }
 };
 
+export const fetchIndicatorsBatch = async (codes: number[], viewType: string = 'mensal'): Promise<Record<string, any[]>> => {
+    try {
+        const url = `${BACKEND_BASE_URL}/api/indicadores/batch`;
+        const response = await fetchWithAuth(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ codes, view_type: viewType })
+        });
+
+        if (!response.ok) {
+            console.error('fetchIndicatorsBatch failed:', response.status);
+            return {};
+        }
+
+        const json = await response.json();
+        return json.data || {};
+    } catch (e) {
+        console.error('fetchIndicatorsBatch exception:', e);
+        return {};
+    }
+};
+
+
 // --- DATA FETCHING (ARQUITETURA DE DADOS ROBUSTA) ---
 
 export const fetchAllIndicatorsMetadata = async (): Promise<MacroIndicator[]> => {
@@ -338,7 +361,7 @@ export async function fetchIndicatorData(code: number, viewType: string) {
         return [];
     }
 
-    // 1. API Python (Cache/Legacy)
+    // API Backend Local (ÚNICO SOURCE - Supabase desabilitado)
     try {
         const url = `${BACKEND_BASE_URL}/api/indicadores?code=${numericCode}&view_type=${viewType}`;
         const response = await fetchWithAuth(url);
@@ -348,29 +371,12 @@ export async function fetchIndicatorData(code: number, viewType: string) {
                 return mapApiData(json.data);
             }
         }
-    } catch (e) { }
-
-    // 2. Supabase VIEW (Primary Source)
-    try {
-        const { data, error } = await supabase
-            .from('economic_data')
-            .select('*, three_month_annualized, six_month_annualized')
-            .eq('series_code', numericCode)
-            .order('date', { ascending: true })
-            .limit(5000);
-
-        if (error) {
-            console.error("Erro Supabase (view_dashboard_v2):", error.message);
-            return [];
-        }
-
-        if (data && data.length > 0) {
-            return mapSupabaseViewData(data);
-        }
     } catch (e) {
-        console.error("Exceção no fetchIndicatorData:", e);
+        console.error("fetchIndicatorData failed:", e);
     }
 
+    // Retorna array vazio se falhar (sem fallback para Supabase)
+    console.warn(`fetchIndicatorData: Nenhum dado encontrado para code=${numericCode}`);
     return [];
 }
 
@@ -382,26 +388,70 @@ export interface RecessionRange {
 }
 
 export const fetchRecessions = async (): Promise<any[]> => {
-    try {
-        const { data, error } = await supabase
-            .from('recessions')
-            .select('*')
-            .eq('value', 1)
-            .order('date', { ascending: true });
+    // CODACE official recession periods as fallback (hardcoded)
+    // Source: https://portalibre.fgv.br/codace
+    const FALLBACK_RECESSIONS = [
+        { start: '2001-03-01', end: '2001-12-01' },  // Crise Argentina / Racionamento
+        { start: '2003-01-01', end: '2003-06-01' },  // Transição política
+        { start: '2008-10-01', end: '2009-03-01' },  // Crise financeira global
+        { start: '2014-04-01', end: '2016-12-01' },  // Grande Recessão Brasileira
+        { start: '2020-03-01', end: '2020-07-01' },  // COVID-19
+    ];
 
-        if (error) throw error;
-        return data || [];
+    try {
+        // Try primary endpoint (domain-based)
+        const url = `${BACKEND_BASE_URL}/economy/brazil/api/recessoes`;
+        const response = await fetchWithAuth(url);
+
+        if (!response.ok) {
+            console.warn('[fetchRecessions] HTTP Error:', response.status, '- using fallback');
+            return FALLBACK_RECESSIONS;
+        }
+
+        const json = await response.json();
+
+        if (json.status === 'error' || !json.data || json.data.length === 0) {
+            console.warn('[fetchRecessions] API returned error or empty - using fallback');
+            return FALLBACK_RECESSIONS;
+        }
+
+        const data = json.data || [];
+
+        // Map backend format (data_inicio/data_fim) to frontend format (start/end)
+        const mapped = data.map((r: any) => ({
+            start: r.data_inicio ? String(r.data_inicio).split('T')[0] : null,
+            end: r.data_fim ? String(r.data_fim).split('T')[0] : null,
+            ...r
+        })).filter((r: any) => r.start && r.end);
+
+        return mapped.length > 0 ? mapped : FALLBACK_RECESSIONS;
+
     } catch (e) {
-        console.error("Error fetching recessions:", e);
-        return [];
+        console.error("[fetchRecessions] Exception - using fallback:", e);
+        return FALLBACK_RECESSIONS;
     }
 };
 
 // Algoritmo de Clusterização de Datas
+// Agora suporta também dados já clusterizados (ranges) do backend
 export const getRecessionClusters = (data: any[]): RecessionRange[] => {
     if (!data || data.length === 0) return [];
 
+    // Check if data is already in ranges (has start/end)
+    // Backend now returns pre-calculated ranges
+    if (data[0].start && data[0].end) {
+        return data.map(item => ({
+            start: item.start,
+            end: item.end
+        }));
+    }
+
+    // LEGACY: Daily data clustering logic (fallback)
     const clusters: RecessionRange[] = [];
+
+    // Safety check for legacy data structure
+    if (!data[0].date) return [];
+
     let currentStart = data[0].date;
     let prevDate = new Date(data[0].date);
 
@@ -443,18 +493,28 @@ export interface ScatterDataPoint {
 
 export const fetchScatterData = async (xId: number, yId: number, view: 'mensal' | 'anual'): Promise<ScatterDataPoint[]> => {
     try {
-        const { data, error } = await supabase.rpc('get_dados_dispersao', {
-            p_indicador_x_id: xId,
-            p_indicador_y_id: yId,
-            p_visao: view
-        });
+        console.log('[fetchScatterData] Buscando dados do backend:', { xId, yId, view });
 
-        if (error) {
-            console.error('Erro ao buscar dados dispersão:', error);
-            throw error;
+        // Usa endpoint backend cacheado ao invés de Supabase RPC
+        const url = `${BACKEND_BASE_URL}/api/scatter-monthly?x_code=${xId}&y_code=${yId}`;
+        const response = await fetchWithAuth(url);
+
+        if (!response.ok) {
+            console.error('[fetchScatterData] Erro HTTP:', response.status);
+            return [];
         }
 
-        return data || [];
+        const json = await response.json();
+
+        if (json.status === 'error') {
+            console.error('[fetchScatterData] Erro API:', json.message);
+            return [];
+        }
+
+        console.log('[fetchScatterData] Dados recebidos:', json.data?.length || 0, 'registros');
+
+        // Dados já vêm no formato correto do backend
+        return json.data || [];
     } catch (e) {
         console.error("Exceção no fetchScatterData:", e);
         return [];
@@ -485,31 +545,33 @@ export const SCATTER_ANNUAL_INDICATORS: ScatterAnnualIndicator[] = [
 
 export const fetchScatterAnnualData = async (xColumn: string, yColumn: string): Promise<ScatterDataPoint[]> => {
     try {
-        console.log('[fetchScatterAnnualData] Buscando dados:', { xColumn, yColumn });
+        console.log('[fetchScatterAnnualData] Buscando dados do backend:', { xColumn, yColumn });
 
-        // Query direta à tabela materializada (contorna problemas de cache do RPC)
-        const { data, error } = await supabase
-            .from('analytics_scatter_annual')
-            .select(`ano, ${xColumn}, ${yColumn}`)
-            .not(xColumn, 'is', null)
-            .not(yColumn, 'is', null)
-            .order('ano', { ascending: true });
+        // Usa endpoint backend cacheado ao invés de Supabase direto
+        const url = `${BACKEND_BASE_URL}/api/scatter-annual?x_column=${xColumn}&y_column=${yColumn}`;
+        const response = await fetchWithAuth(url);
 
-        if (error) {
-            console.error('[fetchScatterAnnualData] Erro Supabase:', error);
-            throw error;
+        if (!response.ok) {
+            console.error('[fetchScatterAnnualData] Erro HTTP:', response.status);
+            return [];
         }
 
-        console.log('[fetchScatterAnnualData] Dados recebidos:', data?.length || 0, 'registros');
+        const json = await response.json();
+
+        if (json.status === 'error') {
+            console.error('[fetchScatterAnnualData] Erro API:', json.message);
+            return [];
+        }
+
+        console.log('[fetchScatterAnnualData] Dados recebidos:', json.data?.length || 0, 'registros');
 
         // Mapeia para o formato esperado
-        const result = (data || []).map((row: any) => ({
+        const result = (json.data || []).map((row: any) => ({
             periodo: String(row.ano),
-            valor_x: row[xColumn] as number,
-            valor_y: row[yColumn] as number
+            valor_x: row.valor_x as number,
+            valor_y: row.valor_y as number
         }));
 
-        console.log('[fetchScatterAnnualData] Resultado mapeado:', result);
         return result;
     } catch (e) {
         console.error('[fetchScatterAnnualData] Exceção:', e);

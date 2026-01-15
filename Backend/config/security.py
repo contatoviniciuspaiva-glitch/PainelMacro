@@ -45,7 +45,7 @@ ALLOWED_ORIGINS: List[str] = [
 ]
 
 # Rate Limiting
-RATE_LIMIT_REQUESTS = 120  # requests (increased from 60 for dashboard load)
+RATE_LIMIT_REQUESTS = 300  # requests (increased for dashboard load with many charts)
 RATE_LIMIT_WINDOW = 60     # seconds
 RATE_LIMIT_ADMIN = 5       # requests per minute for admin endpoints
 

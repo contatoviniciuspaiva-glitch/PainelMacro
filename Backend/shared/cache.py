@@ -61,6 +61,7 @@ def daily_cache(func):
             if key in _cache:
                 value, expiry = _cache[key]
                 if now < expiry:
+                    print(f"[CACHE HIT] {func.__name__} (key={key[:8]}...)")
                     return value
                 else:
                     del _cache[key] # Expirou
@@ -70,6 +71,7 @@ def daily_cache(func):
             
             # Salva com nova data de expiração
             _cache[key] = (result, _get_next_expiry())
+            print(f"[CACHE MISS] {func.__name__} (key={key[:8]}...) - Cached until {_cache[key][1]}")
             return result
             
     return wrapper

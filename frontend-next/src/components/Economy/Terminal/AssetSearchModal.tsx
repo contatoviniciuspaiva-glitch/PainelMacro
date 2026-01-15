@@ -242,6 +242,13 @@ export const AssetSearchModal: React.FC<AssetSearchModalProps> = ({
                                             >
                                                 <TrendingUp size={12} className="text-emerald-500" /> Mesma Escala
                                             </button>
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); handleCompareAction(item, 'new_price'); }}
+                                                className="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-200 border border-zinc-700 hover:border-zinc-500 transition-all flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                                                title="Adicionar com eixo de preço independente à direita"
+                                            >
+                                                <Layers size={12} className="text-blue-500" /> Nova Escala
+                                            </button>
 
 
                                             {/* Fechar Opções */}

@@ -23,10 +23,10 @@ echo    - O Backend ira carregar o Cache automaticamente.
 echo    - Aguarde a mensagem "[CACHE] Aquecimento CONCLUIDO" na janela do backend.
 start "PainelMacro BACKEND" cmd /k "cd Backend && py -3.12 main.py"
 
-:: 4. INICIANDO FRONTEND
-echo [4/4] Iniciando Interface Frontend...
+:: 4. INICIANDO FRONTEND (Next.js)
+echo [4/4] Iniciando Interface Frontend (Next.js)...
 timeout /t 5 >nul
-start "PainelMacro FRONTEND" cmd /k "cd FrontEnd && npm run dev"
+start "PainelMacro FRONTEND" cmd /k "cd frontend-next && npm run dev"
 
 echo.
 echo ===================================================
@@ -34,6 +34,6 @@ echo       SISTEMA INICIADO COM SUCESSO!
 echo ===================================================
 echo.
 echo Mantenha as janelas abertas.
-echo Acessar em: http://localhost:5173
+echo Acessar em: http://localhost:3000
 echo.
 pause

@@ -133,6 +133,14 @@ const DEFAULT_SETTINGS: ChartSettings = {
     showWatermark: true
 };
 
+const CHART_GRID = {
+    top: 60,
+    bottom: 40,
+    left: 10,
+    right_single: 60,
+    right_double: 120
+};
+
 // ============================================================================
 // CONTEXT MENU COMPONENT
 // ============================================================================
@@ -820,6 +828,28 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
         if (mainData.length === 0) return {};
         const series: any[] = [];
 
+        // Helper: Calculate consistent decimal places for axis labels
+        const getDecimalPlaces = (values: number[]): number => {
+            if (values.length === 0) return 2;
+            const range = Math.max(...values) - Math.min(...values);
+            if (range === 0) return 2;
+            if (range < 0.1) return 4;
+            if (range < 1) return 3;
+            if (range < 10) return 2;
+            if (range < 100) return 1;
+            return 0;
+        };
+
+        // Get values for main axis
+        const mainValues = mainData
+            .filter(d => d[viewMode] !== undefined && d[viewMode] !== null)
+            .map(d => viewMode === 'value' ? d.value : d[viewMode]);
+        const mainDecimals = getDecimalPlaces(mainValues);
+
+        // Formatter with consistent decimals
+        const formatAxisValue = (value: number, decimals: number) =>
+            value.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
         // Main Series - use viewMode to select data field
         const mainSeriesData = mainData
             .filter(d => d[viewMode] !== undefined && d[viewMode] !== null && !isNaN(d[viewMode]))
@@ -946,11 +976,11 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
             },
             legend: { show: false },
             grid: {
-                left: 10,
-                right: 5,
-                top: 50,
-                bottom: 20,
-                containLabel: true
+                left: CHART_GRID.left,
+                right: hasSecondarySeries ? CHART_GRID.right_double : CHART_GRID.right_single,
+                top: CHART_GRID.top,
+                bottom: CHART_GRID.bottom,
+                containLabel: false
             },
             xAxis: {
                 type: 'time',
@@ -999,7 +1029,7 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         color: chartSettings.textColor,
                         fontSize: 11,
                         fontFamily: 'Inter, system-ui',
-                        formatter: (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+                        formatter: (value: number) => formatAxisValue(value, mainDecimals)
                     },
                     splitLine: {
                         show: chartSettings.showGrid,
@@ -1022,10 +1052,17 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                 },
                 {
                     type: 'value',
-                    position: 'left',
+                    position: 'right',
+                    offset: hasSecondarySeries ? 60 : 0,
                     axisLine: { show: false },
                     axisTick: { show: false },
-                    axisLabel: { show: hasSecondarySeries, color: chartSettings.textColor, fontSize: 11 },
+                    axisLabel: {
+                        show: hasSecondarySeries,
+                        color: '#f97316',
+                        fontSize: 11,
+                        fontFamily: 'Inter, system-ui',
+                        formatter: (value: number) => formatAxisValue(value, 2)
+                    },
                     splitLine: { show: false },
                     scale: true
                 }
@@ -1418,26 +1455,74 @@ export const TerminalPro: React.FC<TerminalProProps> = ({ onBack, initialIndicat
                         <Logo height={24} />
                     </div>
 
+                    {/* ================================================================ */}
+                    {/* ZOOM CONTROLS - Compact & Precisely Aligned */}
+                    {/* Small buttons centered with price scale numbers */}
+                    {/* ================================================================ */}
 
-                    {/* Y-Axis Zoom Controls - escala principal */}
-                    <div className="absolute right-[5px] top-[5px] z-20">
-                        <button
-                            onClick={handleYAxisZoomIn}
-                            title="Zoom +"
-                            className="w-5 h-5 flex items-center justify-center rounded-sm bg-zinc-800/80 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-700 transition-all text-xs"
-                        >
-                            +
-                        </button>
-                    </div>
-                    <div className="absolute right-[5px] bottom-[5px] z-20">
-                        <button
-                            onClick={handleYAxisZoomOut}
-                            title="Zoom -"
-                            className="w-5 h-5 flex items-center justify-center rounded-sm bg-zinc-800/80 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-700 transition-all text-xs"
-                        >
-                            −
-                        </button>
-                    </div>
+                    {/* PRIMARY Y-AXIS ZOOM CONTROLS */}
+                    {/* (+) Button - Just ABOVE the topmost price number, centered with scale */}
+                    <button
+                        onClick={handleYAxisZoomIn}
+                        title="Ampliar eixo Y"
+                        className="absolute z-20 w-5 h-5 flex items-center justify-center bg-zinc-800/90 border border-zinc-600/50 rounded-sm text-zinc-400 hover:text-white hover:bg-zinc-600 transition-all duration-100 active:scale-90 text-xs font-medium"
+                        style={{
+                            top: CHART_GRID.top - 35,  // Increased distance from scale (moved up)
+                            // Align with comma: shifted slightly more left (-8px) for top number "3,0" 
+                            right: activeIndicators.length > 0
+                                ? CHART_GRID.right_double / 2 + CHART_GRID.right_single / 2 - 8
+                                : CHART_GRID.right_single / 2 - 8
+                        }}
+                    >
+                        +
+                    </button>
+
+                    {/* (-) Button - Just BELOW the bottommost price number, centered with scale */}
+                    <button
+                        onClick={handleYAxisZoomOut}
+                        title="Reduzir eixo Y"
+                        className="absolute z-20 w-5 h-5 flex items-center justify-center bg-zinc-800/90 border border-zinc-600/50 rounded-sm text-zinc-400 hover:text-white hover:bg-zinc-600 transition-all duration-100 active:scale-90 text-xs font-medium"
+                        style={{
+                            bottom: CHART_GRID.bottom - 35,  // Increased distance from scale (moved down)
+                            // Align with comma: kept at -5px as user confirmed it's correct for "-0,7"
+                            right: activeIndicators.length > 0
+                                ? CHART_GRID.right_double / 2 + CHART_GRID.right_single / 2 - 5
+                                : CHART_GRID.right_single / 2 - 5
+                        }}
+                    >
+                        −
+                    </button>
+
+                    {/* SECONDARY Y2-AXIS ZOOM CONTROLS (only when comparisons active) */}
+                    {activeIndicators.length > 0 && (
+                        <>
+                            {/* (+) Button - Centered with secondary axis, above price numbers */}
+                            <button
+                                onClick={handleY2AxisZoomIn}
+                                title="Ampliar eixo Y secundário"
+                                className="absolute z-20 w-5 h-5 flex items-center justify-center bg-zinc-800/90 border border-orange-500/50 rounded-sm text-orange-400 hover:text-orange-300 hover:bg-orange-500/30 transition-all duration-100 active:scale-90 text-xs font-medium"
+                                style={{
+                                    top: CHART_GRID.top - 22,
+                                    right: CHART_GRID.right_single / 2 - 5  // Center on comma of rightmost axis labels
+                                }}
+                            >
+                                +
+                            </button>
+
+                            {/* (-) Button - Centered with secondary axis, below price numbers */}
+                            <button
+                                onClick={handleY2AxisZoomOut}
+                                title="Reduzir eixo Y secundário"
+                                className="absolute z-20 w-5 h-5 flex items-center justify-center bg-zinc-800/90 border border-orange-500/50 rounded-sm text-orange-400 hover:text-orange-300 hover:bg-orange-500/30 transition-all duration-100 active:scale-90 text-xs font-medium"
+                                style={{
+                                    bottom: CHART_GRID.bottom - 22,
+                                    right: CHART_GRID.right_single / 2 - 5
+                                }}
+                            >
+                                −
+                            </button>
+                        </>
+                    )}
                 </div>
 
                 {/* BOTTOM BAR - Timeframes left, Date/Time right */}

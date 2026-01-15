@@ -19,8 +19,8 @@ SEGURANÇA:
 - Endpoint admin protegido por API Key
 """
 
-from fastapi import APIRouter, Depends, Query
-from typing import Optional
+from fastapi import APIRouter, Depends, Query, Body
+from typing import Optional, List
 
 from domains.economy.brazil.service import BrazilEconomyService
 from config.security import (
@@ -61,6 +61,53 @@ def get_indicadores(
         start_date=start_safe,
         end_date=end_safe,
         agrupamento=agrupamento_safe
+    )
+
+
+@router.post("/api/indicadores/batch")
+def get_indicadores_batch(
+    codes: List[int] = Body(..., description="Lista de códigos de indicadores"),
+    view_type: str = Body("mensal", description="mensal ou anual")
+):
+    """
+    Retorna múltiplos indicadores em uma única requisição.
+    Reduz overhead de rede e evita erros de rate limiting.
+    
+    Exemplo de body:
+    {
+        "codes": [433, 4189, 24369],
+        "view_type": "mensal"
+    }
+    """
+    # Validação de segurança
+    codes_safe = [validate_code(c) for c in codes if validate_code(c) is not None]
+    
+    if not codes_safe:
+        return {"status": "error", "message": "Nenhum código válido fornecido"}
+    
+    return BrazilEconomyService.get_indicadores_batch(
+        codes=codes_safe,
+        view_type=view_type
+    )
+
+
+@router.get("/api/scatter-annual")
+def get_scatter_annual(
+    x_column: Optional[str] = Query(None, description="Coluna para eixo X"),
+    y_column: Optional[str] = Query(None, description="Coluna para eixo Y")
+):
+    """
+    Retorna dados anuais para gráficos de dispersão (scatter plots).
+    
+    Colunas disponíveis:
+    - ibcbr_crescimento, ipca_anual, igpm_anual
+    - desemprego_media, desemprego_variacao, caged_acumulado
+    - fiscal_pib, selic_media, commodities_var
+    - inadimplencia_pf, varejo_crescimento, usd_variacao
+    """
+    return BrazilEconomyService.get_scatter_annual(
+        x_column=x_column,
+        y_column=y_column
     )
 
 

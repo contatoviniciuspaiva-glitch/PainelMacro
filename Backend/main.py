@@ -35,6 +35,8 @@ import sys
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.schedulers.background import BackgroundScheduler
+from pydantic import BaseModel
+from typing import List
 
 from config.settings import settings
 from config.database import engine, supabase_client
@@ -51,6 +53,15 @@ from domains.terminal.routes import router as terminal_router
 from domains.calendar.routes import router as calendar_router
 from domains.economy.routes import router as economy_router
 from quant.routes import router as quant_router
+
+
+# ==============================================================================
+# MODELS PYDANTIC (para compatibilidade)
+# ==============================================================================
+class BatchIndicadoresRequest(BaseModel):
+    codes: List[int]
+    view_type: str = "mensal"
+
 
 
 # ==============================================================================
@@ -152,9 +163,10 @@ def warmup_cache():
             
             # 2. Carrega em paralelo (IO-bound, então Threading ajuda muito)
             # Usa 5 workers para não saturar o banco, mas acelerar 5x
+            # CORREÇÃO: Usa get_indicadores que é a função real da API
             def load_series(code):
                 try:
-                    BrazilEconomyService.get_series_pandas(code)
+                    BrazilEconomyService.get_indicadores(code=code)
                     return 1
                 except:
                     return 0
@@ -237,6 +249,52 @@ async def compat_recessoes():
     """Compatibilidade: Redireciona para nova rota Brasil."""
     from domains.economy.brazil.service import BrazilEconomyService
     return BrazilEconomyService.get_recessoes()
+
+@app.post("/api/indicadores/batch")
+async def compat_indicadores_batch(request: BatchIndicadoresRequest):
+    """Compatibilidade: Batch request para múltiplos indicadores."""
+    from domains.economy.brazil.service import BrazilEconomyService
+    from config.security import validate_code
+    
+    # Validação de segurança
+    codes_safe = [validate_code(c) for c in request.codes if validate_code(c) is not None]
+    
+    if not codes_safe:
+        return {"status": "error", "message": "Nenhum código válido furnecido"}
+    
+    return BrazilEconomyService.get_indicadores_batch(
+        codes=codes_safe,
+        view_type=request.view_type
+    )
+
+@app.get("/api/scatter-annual")
+async def compat_scatter_annual(
+    x_column: str = None,
+    y_column: str = None
+):
+    """Compatibilidade: Redireciona para nova rota Brasil - Dados de Dispersão."""
+    from domains.economy.brazil.service import BrazilEconomyService
+    return BrazilEconomyService.get_scatter_annual(
+        x_column=x_column,
+        y_column=y_column
+    )
+
+@app.get("/api/scatter-monthly")
+async def compat_scatter_monthly(
+    x_code: int = None,
+    y_code: int = None
+):
+    """Compatibilidade: Dados de dispersão mensal - cruza dois indicadores."""
+    from domains.economy.brazil.service import BrazilEconomyService
+    if x_code is None or y_code is None:
+        return {"status": "error", "message": "x_code e y_code são obrigatórios"}
+    return BrazilEconomyService.get_scatter_monthly(
+        x_code=x_code,
+        y_code=y_code
+    )
+
+
+
 
 
 # ==============================================================================

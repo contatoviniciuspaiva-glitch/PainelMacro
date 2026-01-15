@@ -51,6 +51,7 @@ Autor: Equipe PainelMacro
 
 import os
 import time
+import warnings
 import pandas as pd
 import numpy as np
 import psycopg2
@@ -58,6 +59,9 @@ from psycopg2.extras import execute_values
 from bcb import sgs
 from dotenv import load_dotenv
 from datetime import datetime, timedelta
+
+# Suprimir warnings do pandas sobre conexões DBAPI2
+warnings.filterwarnings('ignore', category=UserWarning, module='pandas')
 
 # Contrato Matemático (Classificação ABC de Indicadores)
 
@@ -632,6 +636,14 @@ def processar_externo_composto(conn):
             df_pivot['value'] = df_pivot[22701] + df_pivot[22885]
             df_final = df_pivot[['value']].reset_index()
             
+            # FILTRAR VALORES NaT (Not a Time) - corrige erro PostgreSQL
+            df_final = df_final.dropna(subset=['date', 'value'])
+            df_final['date'] = pd.to_datetime(df_final['date'])
+            
+            if df_final.empty:
+                print("   [WARN] Sem dados válidos após filtrar NaT.")
+                return
+            
             cur = conn.cursor()
             for _, row in df_final.iterrows():
                 q = """
@@ -645,6 +657,7 @@ def processar_externo_composto(conn):
             print("   [OK] TC + IDP salvo.")
     except Exception as e:
         print(f"   [ERROR] Erro TC+IDP: {e}")
+        conn.rollback()  # Rollback para evitar transação abortada
 
 def processar_diferencial_fgv(conn):
     print("[INFO] Calculando Diferencial de Expectativas (43999)...")
@@ -692,6 +705,7 @@ def processar_diferencial_fgv(conn):
 
     except Exception as e:
         print(f"   [ERROR] Erro Diferencial FGV: {e}")
+        conn.rollback()  # Rollback para evitar transação abortada
 
 
 def processar_usdbrl_24m_forward(conn):
@@ -753,6 +767,7 @@ def processar_usdbrl_24m_forward(conn):
         
     except Exception as e:
         print(f"   [ERROR] Erro USDBRL 24M Forward: {e}")
+        conn.rollback()  # Rollback para evitar transação abortada
 
 
 # =============================================================================

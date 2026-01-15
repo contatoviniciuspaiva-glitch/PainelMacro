@@ -23,6 +23,7 @@ import * as echarts from 'echarts';
 import { X, Maximize2, Edit2, Activity, GripHorizontal, CheckSquare, Square, Layers, Settings, Clock, Percent, TrendingUp, TrendingDown, CalendarDays, Eye, EyeOff, Palette, ChevronDown, ChevronUp, Pencil, PencilOff } from 'lucide-react';
 import { MacroIndicator } from '../../config/indicators';
 import { fetchIndicatorData, fetchScatterData, fetchScatterAnnualData } from '../../services/api';
+import { indicatorCache } from '../../services/indicatorCache';
 import { ChartToolbar, AnnotationTool, ChartAnnotation } from './ChartAnnotations/ChartToolbar';
 import { DrawingOverlay, DrawingElement, DrawingTool } from './ChartAnnotations/DrawingOverlay';
 import { SimpleDrawingToolbar } from './ChartAnnotations/SimpleDrawingToolbar';
@@ -672,20 +673,57 @@ export const AdvancedChartWidget: React.FC<AdvancedChartWidgetProps> = ({
 
     const processSeriesData = async (s: SeriesConfig) => {
         try {
-            const raw = await fetchIndicatorData(s.indicator.code, 'mensal');
-            if (!raw || raw.length === 0) return [];
-            const sorted = [...raw].sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            // PERFORMANCE: Check cache first before making API call
+            let raw = indicatorCache.get(s.indicator.code, 'mensal');
+
+            // If cache miss, wait with exponential backoff for prefetch to complete
+            // Prefetch is started by CategoryDashboard and may take 1-3s for batch request
+            if (!raw || raw.length === 0) {
+                const retryDelays = [100, 300, 600]; // Total wait: up to 1 second
+                for (const delay of retryDelays) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    raw = indicatorCache.get(s.indicator.code, 'mensal');
+                    if (raw && raw.length > 0) break;
+                }
+            }
+
+            // Fallback to API if still not in cache after retries
+            if (!raw || raw.length === 0) {
+                raw = await fetchIndicatorData(s.indicator.code, 'mensal');
+                // Store in cache for future use
+                if (raw && raw.length > 0) {
+                    indicatorCache.set(s.indicator.code, 'mensal', raw);
+                }
+            }
+
+            if (!raw || raw.length === 0) {
+                console.warn(`[AdvancedChartWidget] No data for indicator ${s.indicator.code}`);
+                return [];
+            }
+
+            // Normalize field names: batch API returns 'data' (Portuguese), individual API returns 'date'
+            // Also filter out records with missing date field to prevent TypeError
+            const normalizedRecords = raw.map((item: any) => ({
+                ...item,
+                date: item.date || item.data  // Prefer 'date', fallback to 'data' (Portuguese)
+            })).filter((item: any) => item.date != null);
+
+            const sorted = [...normalizedRecords].sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
             return sorted.map((item: any) => {
-                let val = item.value;
+                let val = item.value ?? item.valor;  // Also handle 'valor' (Portuguese)
                 // Use the appropriate field based on viewMode, but ONLY if the value exists and is not null
                 if (s.viewMode === 'mom' && item.mom != null) val = item.mom;
                 else if (s.viewMode === 'yoy' && item.yoy != null) val = item.yoy;
                 else if (s.viewMode === '12m' && item.acum_12m != null) val = item.acum_12m;
                 else if (s.viewMode === '3M_ANUALIZADO' && item.three_month_annualized != null) val = item.three_month_annualized;
                 else if (s.viewMode === '6M_ANUALIZADO' && item.six_month_annualized != null) val = item.six_month_annualized;
-                return { date: item.date.split('T')[0], value: val };
+                const dateStr = typeof item.date === 'string' ? item.date.split('T')[0] : String(item.date);
+                return { date: dateStr, value: val };
             });
-        } catch (e) { return []; }
+        } catch (e) {
+            console.error(`[AdvancedChartWidget] Error processing series ${s.indicator.code}:`, e);
+            return [];
+        }
     };
 
     useEffect(() => {

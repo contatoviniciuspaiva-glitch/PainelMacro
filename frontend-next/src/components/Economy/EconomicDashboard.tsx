@@ -19,7 +19,7 @@
 
 
 import React, { useEffect, useState } from 'react';
-import { fetchIndicatorData } from '@/services/api';
+import { fetchIndicatorsBatch } from '@/services/api';
 import {
     TrendingUp, TrendingDown, Activity, Landmark, Scale,
     Thermometer, Gauge, Minus, Globe, Briefcase,
@@ -68,33 +68,32 @@ export const EconomicDashboard: React.FC<DashboardProps> = ({ onSelectIndicator,
         const loadDashboard = async () => {
             setLoading(true);
             try {
-                // Fetch Paralelo Otimizado
+                // OTIMIZAÇÃO: Batch Request - Reduz de 14 para 1 requisição HTTP
+                const INDICATOR_CODES = [
+                    433,   // IPCA
+                    10844, // IPCA Serviços
+                    4189,  // Selic
+                    22701, // Transações Correntes
+                    22885, // IDP
+                    3546,  // Reservas Int.
+                    24363, // IBC-Br
+                    24369, // Desemprego
+                    28473, // Varejo
+                    28485, // Serviços
+                    13762, // Dívida
+                    5793,  // Primário
+                    21082, // Inadimplência
+                    20631  // Concessões
+                ];
+
+                const batchData = await fetchIndicatorsBatch(INDICATOR_CODES, 'mensal');
+
+                // Mapear códigos para variáveis
                 const [
-                    ipca, ipcaServicos, selic,
-                    transacoes, idp, reservas,
-                    ibc, desemprego, varejo, servicos,
-                    divida, primario, inadimplencia, concessoes
-                ] = await Promise.all([
-                    // Col 1
-                    fetchIndicatorData(433, 'mensal'),   // IPCA
-                    fetchIndicatorData(10844, 'mensal'), // IPCA Serviços
-                    fetchIndicatorData(4189, 'mensal'),  // Selic
-                    fetchIndicatorData(22701, 'mensal'), // Transações Correntes
-                    fetchIndicatorData(22885, 'mensal'), // IDP
-                    fetchIndicatorData(3546, 'mensal'),  // Reservas Int.
-
-                    // Col 2
-                    fetchIndicatorData(24363, 'mensal'), // IBC-Br Dessazonalizado
-                    fetchIndicatorData(24369, 'mensal'), // Desemprego
-                    fetchIndicatorData(28473, 'mensal'), // Varejo Ampliado (Índice)
-                    fetchIndicatorData(28485, 'mensal'), // Serviços (Índice)
-
-                    // Col 3
-                    fetchIndicatorData(13762, 'mensal'), // Dívida Bruta %
-                    fetchIndicatorData(5793, 'mensal'),  // Primário % PIB
-                    fetchIndicatorData(21082, 'mensal'), // Inadimplência PF
-                    fetchIndicatorData(20631, 'mensal')  // Concessões Totais
-                ]);
+                    ipca, ipcaServicos, selic, transacoes, idp, reservas,
+                    ibc, desemprego, varejo, servicos, divida, primario,
+                    inadimplencia, concessoes
+                ] = INDICATOR_CODES.map(code => batchData[String(code)] || []);
 
                 // --- HELPER: Calc Accum 12m ---
                 const calc12m = (series: any[]) => {
