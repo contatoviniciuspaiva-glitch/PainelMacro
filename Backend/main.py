@@ -153,6 +153,12 @@ def warmup_cache():
             from sqlalchemy import text
             from concurrent.futures import ThreadPoolExecutor
             
+            # Verifica se engine está disponível
+            if engine is None:
+                print("[CACHE] AVISO: Engine não disponível, pulando aquecimento de séries.")
+                print("[CACHE] 3/3 - Aquecimento parcial concluído (apenas sinais).")
+                return
+            
             # 1. Busca lista de todos os códigos disponíveis
             with engine.connect() as conn:
                 # Busca codes que realmente têm dados
