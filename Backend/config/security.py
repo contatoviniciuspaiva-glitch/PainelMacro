@@ -584,10 +584,14 @@ class APIProtectionMiddleware(BaseHTTPMiddleware):
         
         if is_protected:
             # 1. Valida Origin ou Referer
-                    origin_valid = ("*" in ALLOWED_ORIGINS) or any(origin.startswith(o) or o in origin for o in ALLOWED_ORIGINS)
-        referer_valid = ("*" in ALLOWED_ORIGINS) or any(referer.startswith(o) or o in referer for o in ALLOWED_ORIGINS)
+            origin = request.headers.get("Origin", "")
+            referer = request.headers.get("Referer", "")
+            
+            origin_valid = ("*" in ALLOWED_ORIGINS) or any(origin.startswith(o) or o in origin for o in ALLOWED_ORIGINS)
+            referer_valid = ("*" in ALLOWED_ORIGINS) or any(referer.startswith(o) or o in referer for o in ALLOWED_ORIGINS)
             
             if not (origin_valid or referer_valid):
+
                 print(f"[SECURITY] 🚫 Acesso bloqueado - Origin inválido: {origin or referer or 'VAZIO'} | Path: {path}")
                 return JSONResponse(
                     status_code=403,
