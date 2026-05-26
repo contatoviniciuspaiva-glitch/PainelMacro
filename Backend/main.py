@@ -81,7 +81,7 @@ app.add_middleware(
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],  # Restringe métodos
-    allow_headers=["Content-Type", "Authorization", "X-API-Key", "X-Requested-With"],
+    allow_headers=["*"],
 )
 
 # Security Middlewares (ordem importa: primeiro a entrar, último a sair)
